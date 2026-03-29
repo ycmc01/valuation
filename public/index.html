@@ -1,0 +1,2994 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>估值分析 — Taiwan Stock Valuation</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<style>
+/* ===== Reset & Variables ===== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0e17;--bg2:#111827;--bg3:#1a2233;--bg4:#232f42;
+  --txt:#e0e6ed;--txt2:#8899aa;--accent:#4fc3f7;--accent2:#29b6f6;
+  --green:#4caf50;--red:#ef5350;--orange:#ff9800;--yellow:#fdd835;
+  --blue:#1e88e5;--purple:#ab47bc;
+  --border:rgba(255,255,255,0.06);--card:rgba(26,34,51,0.85);
+}
+html{font-size:14px;scrollbar-width:thin;scrollbar-color:var(--bg4) var(--bg)}
+body{font-family:'Segoe UI',-apple-system,'Microsoft JhengHei',sans-serif;background:var(--bg);color:var(--txt);min-height:100vh;overflow-x:hidden}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:3px}
+a{color:var(--accent);text-decoration:none}
+
+/* ===== Navbar ===== */
+.navbar{position:fixed;top:0;left:0;right:0;height:56px;background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;z-index:1000;gap:12px}
+.nav-brand{font-size:1.15rem;font-weight:700;color:var(--accent);white-space:nowrap;cursor:default;display:flex;align-items:center;gap:6px}
+.nav-search{position:relative;margin-left:auto}
+.nav-search input{background:var(--bg3);border:1px solid var(--border);color:var(--txt);padding:7px 14px 7px 34px;border-radius:8px;width:220px;font-size:.85rem;outline:none;transition:all .2s}
+.nav-search input:focus{border-color:var(--accent);width:300px}
+.nav-search::before{content:'';position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:.8rem;pointer-events:none}
+.search-dropdown{display:none;position:absolute;top:100%;left:0;right:0;background:var(--bg2);border:1px solid var(--border);border-radius:8px;margin-top:4px;max-height:280px;overflow-y:auto;z-index:999;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.search-dropdown.show{display:block}
+.search-item{padding:10px 14px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-size:.85rem;border-bottom:1px solid var(--border)}
+.search-item:last-child{border-bottom:none}
+.search-item:hover{background:var(--bg3)}
+.search-item .si-sym{color:var(--accent);font-weight:600;font-family:'Cascadia Code','Consolas',monospace}
+.search-item .si-name{color:var(--txt);margin-left:10px}
+.search-item .si-ind{color:var(--txt2);font-size:.75rem}
+
+/* ===== Main ===== */
+.main{margin-top:56px;padding:24px;min-height:calc(100vh - 56px);max-width:1400px;margin-left:auto;margin-right:auto}
+
+/* ===== Cards ===== */
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;backdrop-filter:blur(8px)}
+
+/* ===== Loading ===== */
+.loading{display:flex;align-items:center;justify-content:center;padding:60px;color:var(--txt2);font-size:1rem;flex-direction:column;gap:12px}
+.loading::before{content:'';width:32px;height:32px;border:3px solid var(--bg4);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ===== Section Titles ===== */
+.section-title{font-size:1.1rem;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+
+/* ===== Badge ===== */
+.badge{display:inline-block;padding:2px 10px;border-radius:4px;font-size:.75rem;font-weight:600}
+.badge-green{background:rgba(76,175,80,.15);color:var(--green)}
+.badge-red{background:rgba(239,83,80,.15);color:var(--red)}
+.badge-neutral{background:rgba(136,153,170,.15);color:var(--txt2)}
+.badge-industry{background:rgba(79,195,247,.12);color:var(--accent);border:1px solid rgba(79,195,247,.25)}
+
+/* ===== Overview Card ===== */
+.overview-card{display:flex;flex-wrap:wrap;gap:24px;align-items:center;margin-bottom:24px}
+.overview-main{flex:1;min-width:260px}
+.overview-main .ov-name{font-size:1.5rem;font-weight:700;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.overview-main .ov-code{font-size:.9rem;color:var(--txt2)}
+.overview-main .ov-price{font-size:2.4rem;font-weight:700;margin-top:10px}
+.overview-stats{display:flex;flex-wrap:wrap;gap:16px}
+.ov-stat{text-align:center;padding:10px 18px;background:var(--bg3);border-radius:8px;min-width:100px}
+.ov-stat .ov-stat-label{font-size:.85rem;color:var(--txt2);margin-bottom:4px;text-transform:uppercase;letter-spacing:.3px}
+.ov-stat .ov-stat-value{font-size:1.35rem;font-weight:700}
+
+/* ===== Consensus Bar ===== */
+.consensus-bar-wrap{margin-bottom:20px;padding:16px 20px;border-radius:10px;background:var(--bg3)}
+.consensus-bar-wrap .cb-label{font-size:.85rem;color:var(--txt2);margin-bottom:8px;display:flex;justify-content:space-between}
+.consensus-track{position:relative;height:28px;background:var(--bg);border-radius:14px;overflow:visible;margin:8px 0}
+.consensus-fill{position:absolute;top:0;left:0;height:100%;border-radius:14px;transition:width .5s}
+.consensus-marker{position:absolute;top:-4px;width:3px;height:36px;background:var(--txt);border-radius:2px;transform:translateX(-50%);z-index:2}
+.consensus-marker::after{content:attr(data-label);position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-size:.7rem;color:var(--txt);white-space:nowrap;font-weight:600}
+.consensus-marker.cm-raised::after{top:-34px}
+.consensus-marker.cm-raised::before{content:'';position:absolute;top:-16px;left:50%;transform:translateX(-50%);width:1px;height:16px;background:var(--txt2)}
+.cb-values{display:flex;justify-content:space-between;font-size:.8rem;color:var(--txt2);margin-top:4px}
+.cb-premium{font-size:1.3rem;font-weight:700;text-align:center;margin-top:8px}
+
+/* ===== Valuation Grid ===== */
+.val-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:24px}
+.val-model-card{background:var(--card);border:2px solid var(--border);border-radius:10px;padding:14px;transition:transform .2s,box-shadow .2s}
+.val-model-card:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.val-model-card.undervalued{border-color:rgba(76,175,80,.5)}
+.val-model-card.overvalued{border-color:rgba(239,83,80,.5)}
+.val-model-card.na{opacity:.45;border-color:var(--border)}
+.val-model-card .vm-name{font-size:.8rem;font-weight:600;color:var(--txt2);margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:4px}
+.val-model-card .vm-name span{overflow:hidden;text-overflow:ellipsis}
+.vm-info-btn{width:16px;height:16px;min-width:16px;border-radius:50%;border:1px solid var(--txt2);background:transparent;color:var(--txt2);font-size:10px;line-height:14px;text-align:center;cursor:pointer;padding:0;font-family:inherit;font-weight:700;transition:all .2s;flex-shrink:0}
+.vm-info-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(79,195,247,.1)}
+
+/* ===== Model Info Modal ===== */
+.model-info-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2000;align-items:center;justify-content:center}
+.model-info-overlay.show{display:flex}
+.model-info-modal{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:24px 28px;max-width:480px;width:90%;max-height:80vh;overflow-y:auto;box-shadow:0 16px 48px rgba(0,0,0,.5);position:relative}
+.model-info-modal .mim-close{position:absolute;top:12px;right:14px;background:none;border:none;color:var(--txt2);font-size:1.2rem;cursor:pointer;padding:4px 8px;border-radius:4px;transition:all .15s}
+.model-info-modal .mim-close:hover{color:var(--txt);background:var(--bg3)}
+.model-info-modal h3{font-size:1.1rem;font-weight:700;color:var(--accent);margin-bottom:14px;padding-right:30px}
+.model-info-modal .mim-formula{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px 16px;margin-bottom:14px;font-family:'Cascadia Code','Consolas',monospace;font-size:.85rem;color:var(--accent);line-height:1.7;white-space:pre-wrap}
+.model-info-modal .mim-desc{font-size:.9rem;color:var(--txt);line-height:1.7}
+.model-info-modal .mim-desc p{margin-bottom:8px}
+.model-info-modal .mim-tag{display:inline-block;padding:2px 10px;border-radius:4px;font-size:.75rem;font-weight:600;margin-bottom:12px}
+.model-info-modal .mim-tag.absolute{background:rgba(171,71,188,.15);color:var(--purple)}
+.model-info-modal .mim-tag.relative{background:rgba(79,195,247,.12);color:var(--accent)}
+.val-model-card .vm-price{font-size:1.25rem;font-weight:700;margin-bottom:4px}
+.val-model-card .vm-detail{font-size:.7rem;color:var(--txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.val-model-card .vm-badge{margin-top:6px}
+
+/* ===== Tabs ===== */
+.tabs{display:flex;gap:4px;margin-bottom:0;border-bottom:1px solid var(--border);padding-bottom:0;overflow-x:auto}
+.tab{padding:10px 20px;cursor:pointer;color:var(--txt2);border-bottom:2px solid transparent;transition:all .2s;font-size:.9rem;white-space:nowrap;flex-shrink:0}
+.tab:hover{color:var(--txt);background:var(--bg3)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+
+/* ===== Chart ===== */
+.chart-box{background:var(--card);border:1px solid var(--border);border-radius:0 0 12px 12px;padding:16px;position:relative}
+.chart-container{width:100%;height:480px}
+.tab-content{display:none}
+.tab-content.active{display:block}
+
+/* ===== Accordion ===== */
+.accordion{margin-bottom:24px}
+.acc-item{border:1px solid var(--border);border-radius:10px;margin-bottom:6px;overflow:hidden;background:var(--card)}
+.acc-header{padding:10px 14px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:.82rem;transition:background .2s;user-select:none}
+.acc-header:hover{background:var(--bg3)}
+.acc-header .acc-arrow{transition:transform .3s;font-size:.65rem;color:var(--txt2)}
+.acc-item.open .acc-arrow{transform:rotate(180deg)}
+.acc-body{max-height:0;overflow:hidden;transition:max-height .3s ease;padding:0 14px}
+.acc-item.open .acc-body{max-height:600px;padding:0 14px 12px}
+.acc-formula{font-size:.8rem;color:var(--accent);background:var(--bg);padding:8px 12px;border-radius:6px;margin:6px 0;font-family:'Cascadia Code','Consolas',monospace;line-height:1.5}
+.acc-inputs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
+.acc-input-item{font-size:.78rem;padding:4px 8px;background:var(--bg3);border-radius:5px;display:flex;align-items:center;gap:4px}
+.acc-input-item span{color:var(--txt2);white-space:nowrap}
+.acc-input-item input{background:var(--bg);border:1px solid var(--border);color:var(--txt);padding:3px 6px;border-radius:4px;font-size:.78rem;width:60px;outline:none;font-family:'Cascadia Code','Consolas',monospace;text-align:right;transition:border-color .2s}
+.acc-input-item input:focus{border-color:var(--accent)}
+.acc-recalc{padding:3px 10px;border-radius:5px;border:1px solid var(--accent);background:rgba(79,195,247,.08);color:var(--accent);cursor:pointer;font-size:.72rem;font-family:inherit;font-weight:600;transition:all .15s;white-space:nowrap;margin-left:4px}
+.acc-recalc:hover{background:var(--accent);color:#0a0e17}
+.acc-target{font-size:.78rem;color:var(--txt2);margin-top:6px;display:flex;align-items:center;gap:8px}
+.acc-target b{color:var(--accent);font-size:.88rem}
+.model-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+@media(max-width:900px){.model-grid{grid-template-columns:1fr}}
+
+/* ===== Assumptions Panel ===== */
+.assumptions-panel{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 20px;display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+.assumptions-panel .ap-group{display:flex;flex-direction:column;gap:4px;min-width:140px}
+.assumptions-panel label{font-size:.75rem;color:var(--txt2);font-weight:600}
+.assumptions-panel input[type="number"]{background:var(--bg3);border:1px solid var(--border);color:var(--txt);padding:7px 12px;border-radius:6px;font-size:.85rem;outline:none;width:100%;font-family:inherit;transition:border-color .2s}
+.assumptions-panel input[type="number"]:focus{border-color:var(--accent)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--txt);cursor:pointer;font-size:.85rem;transition:all .2s;font-family:inherit}
+.btn:hover{background:var(--bg4)}
+.btn-primary{background:var(--accent);color:#0a0e17;border-color:var(--accent);font-weight:600}
+.btn-primary:hover{background:var(--accent2)}
+
+/* ===== Helpers ===== */
+.text-green{color:var(--green)}
+.text-red{color:var(--red)}
+.text-accent{color:var(--accent)}
+.text-muted{color:var(--txt2)}
+.mb-24{margin-bottom:24px}
+.mb-16{margin-bottom:16px}
+.mt-16{margin-top:16px}
+
+/* ===== Homepage Layout: Sidebar + Content ===== */
+.home-layout{display:flex;gap:0;min-height:calc(100vh - 56px)}
+.home-sidebar{width:230px;min-width:230px;background:var(--bg2);border-right:1px solid var(--border);padding:20px 0;display:flex;flex-direction:column;overflow-y:auto;position:sticky;top:56px;height:calc(100vh - 56px);scrollbar-width:thin;scrollbar-color:var(--bg4) transparent}
+.home-sidebar::-webkit-scrollbar{width:3px}
+.home-sidebar::-webkit-scrollbar-track{background:transparent}
+.home-sidebar::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:2px}
+.home-sidebar .hs-title{font-size:.75rem;font-weight:700;color:var(--txt2);text-transform:uppercase;letter-spacing:.5px;padding:0 16px;margin-bottom:8px;margin-top:16px}
+.home-sidebar .hs-title:first-child{margin-top:0}
+.home-content{flex:1;min-width:0;padding:0}
+.home-header{text-align:left;padding:20px 24px 0;margin-bottom:0}
+.home-header h1{font-size:1.5rem;font-weight:700;color:var(--accent);margin-bottom:4px}
+.home-header p{color:var(--txt2);font-size:.85rem}
+
+/* Sidebar method buttons */
+.method-list{display:flex;flex-direction:column;gap:2px;padding:0 8px}
+.method-btn{padding:9px 14px;border-radius:8px;border:none;background:transparent;color:var(--txt2);cursor:pointer;font-size:.82rem;transition:all .15s;font-family:inherit;white-space:nowrap;text-align:left;display:block;width:100%}
+.method-btn:hover{color:var(--txt);background:var(--bg3)}
+.method-btn.active{background:rgba(79,195,247,.12);color:var(--accent);font-weight:600}
+
+/* Sidebar watchlist controls */
+.sidebar-wl{padding:0 12px;display:flex;flex-direction:column;gap:6px}
+.wl-select{background:var(--bg3);border:1px solid var(--border);color:var(--txt);padding:7px 10px;border-radius:6px;font-size:.82rem;font-family:inherit;cursor:pointer;outline:none;transition:border-color .2s;width:100%}
+.wl-select:focus{border-color:var(--accent)}
+.wl-btn{padding:6px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg3);color:var(--txt2);cursor:pointer;font-size:.78rem;font-family:inherit;transition:all .2s;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;width:100%;justify-content:center}
+.wl-btn:hover{color:var(--txt);border-color:var(--txt2);background:var(--bg4)}
+.wl-btn svg{width:13px;height:13px;fill:currentColor}
+
+/* Ranking tabs (under/over toggle) */
+.ranking-tab{padding:10px 28px;cursor:pointer;font-size:.9rem;font-weight:600;color:var(--txt2);border:1px solid var(--border);border-bottom:none;border-radius:10px 10px 0 0;background:var(--bg3);transition:all .15s;user-select:none;display:flex;align-items:center;gap:8px}
+.ranking-tab:hover{color:var(--txt)}
+.ranking-tab.active{background:var(--card);color:var(--txt);border-bottom-color:var(--card)}
+.ranking-tab .rt-count{font-size:.72rem;background:rgba(255,255,255,.08);padding:2px 8px;border-radius:10px;font-weight:400;color:var(--txt2)}
+.ranking-tab.tab-under.active{color:var(--green)}
+.ranking-tab.tab-over.active{color:var(--red)}
+
+/* Ranking param panel */
+.ranking-params{display:flex;align-items:center;gap:12px;padding:8px 24px;flex-wrap:wrap}
+.ranking-params .rp-group{display:flex;align-items:center;gap:5px;font-size:.82rem;color:var(--txt2)}
+.ranking-params .rp-group label{white-space:nowrap;font-weight:600;font-size:.75rem}
+.ranking-params .rp-group input{background:var(--bg3);border:1px solid var(--border);color:var(--txt);padding:5px 8px;border-radius:5px;font-size:.82rem;width:70px;outline:none;font-family:'Cascadia Code','Consolas',monospace;text-align:right;transition:border-color .2s}
+.ranking-params .rp-group input:focus{border-color:var(--accent)}
+.ranking-params .rp-apply{padding:5px 14px;border-radius:6px;border:1px solid var(--accent);background:rgba(79,195,247,.1);color:var(--accent);cursor:pointer;font-size:.78rem;font-family:inherit;font-weight:600;transition:all .15s;white-space:nowrap}
+.ranking-params .rp-apply:hover{background:var(--accent);color:#0a0e17}
+.ranking-params .rp-reset{padding:5px 10px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--txt2);cursor:pointer;font-size:.75rem;font-family:inherit;transition:all .15s}
+.ranking-params .rp-reset:hover{color:var(--txt);border-color:var(--txt2)}
+
+/* Ranking scroll container */
+.ranking-scroll{max-height:calc(100vh - 200px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--bg4) transparent}
+.ranking-scroll::-webkit-scrollbar{width:4px}
+.ranking-scroll::-webkit-scrollbar-track{background:transparent}
+.ranking-scroll::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:2px}
+
+/* Ranking section - now full width */
+.ranking-section{background:var(--card);border:1px solid var(--border);border-radius:0 12px 12px 12px;overflow:hidden;margin:0 24px 24px}
+.ranking-section .rs-title{padding:14px 20px 10px;font-size:.95rem;font-weight:700;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border)}
+.ranking-table{width:100%}
+.ranking-table thead{position:sticky;top:0;z-index:2}
+.ranking-table th{padding:10px 14px;font-size:.75rem;color:var(--txt2);text-align:left;font-weight:600;text-transform:uppercase;letter-spacing:.3px;border-bottom:1px solid var(--border);background:var(--bg2)}
+.ranking-table td{padding:9px 14px;font-size:.85rem;border-bottom:1px solid rgba(255,255,255,0.03);cursor:pointer;transition:background .15s}
+.ranking-table tr:hover td{background:var(--bg3)}
+.ranking-table .rt-rank{width:36px;text-align:center;color:var(--txt2);font-weight:600;font-size:.8rem}
+.ranking-table .rt-name{font-weight:600}
+.ranking-table .rt-sym{color:var(--txt2);font-size:.75rem;font-family:'Cascadia Code','Consolas',monospace;margin-left:6px}
+.ranking-table .rt-price{text-align:right;font-family:'Cascadia Code','Consolas',monospace}
+.ranking-table .rt-target{text-align:right;font-family:'Cascadia Code','Consolas',monospace;color:var(--txt2)}
+.ranking-table .rt-prem{text-align:right;font-weight:700;font-family:'Cascadia Code','Consolas',monospace}
+.ranking-table .rt-ind{font-size:.7rem;color:var(--txt2)}
+.rt-top3{font-size:1.05rem}
+
+/* ===== Sortable Headers ===== */
+.ranking-table th.sortable{cursor:pointer;user-select:none;position:relative;padding-right:20px;transition:color .15s}
+.ranking-table th.sortable:hover{color:var(--accent)}
+.ranking-table th.sortable::after{content:'⇅';position:absolute;right:4px;top:50%;transform:translateY(-50%);font-size:.65rem;opacity:.4}
+.ranking-table th.sortable.sort-asc::after{content:'▲';opacity:.9;color:var(--accent)}
+.ranking-table th.sortable.sort-desc::after{content:'▼';opacity:.9;color:var(--accent)}
+
+@media(max-width:900px){
+  .home-layout{flex-direction:column}
+  .home-sidebar{width:100%;min-width:100%;position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:12px;border-right:none;border-bottom:1px solid var(--border)}
+  .home-sidebar .hs-title{width:100%;margin-top:8px}
+  .method-list{flex-direction:row;flex-wrap:wrap;gap:4px;padding:0}
+  .method-btn{width:auto;padding:6px 12px}
+  .sidebar-wl{flex-direction:row;flex-wrap:wrap;padding:0}
+  .wl-select{width:auto;min-width:140px}
+  .wl-btn{width:auto}
+  .ranking-section{margin:0 12px 16px}
+  .ranking-tabs{padding:12px 12px 0}
+}
+
+/* ===== Watchlist Modal ===== */
+.wl-modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2000;align-items:center;justify-content:center}
+.wl-modal-overlay.show{display:flex}
+.wl-modal{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:24px 28px;max-width:520px;width:90%;max-height:80vh;overflow-y:auto;box-shadow:0 16px 48px rgba(0,0,0,.5);position:relative}
+.wl-modal .wl-close{position:absolute;top:12px;right:14px;background:none;border:none;color:var(--txt2);font-size:1.2rem;cursor:pointer;padding:4px 8px;border-radius:4px}
+.wl-modal .wl-close:hover{color:var(--txt);background:var(--bg3)}
+.wl-modal h3{font-size:1.1rem;font-weight:700;color:var(--accent);margin-bottom:16px}
+.wl-modal label{display:block;font-size:.85rem;color:var(--txt2);margin-bottom:4px;font-weight:600}
+.wl-modal input[type="text"]{width:100%;background:var(--bg3);border:1px solid var(--border);color:var(--txt);padding:8px 12px;border-radius:6px;font-size:.85rem;outline:none;margin-bottom:12px;font-family:inherit}
+.wl-modal input[type="text"]:focus{border-color:var(--accent)}
+.wl-modal textarea{width:100%;background:var(--bg3);border:1px solid var(--border);color:var(--txt);padding:8px 12px;border-radius:6px;font-size:.82rem;outline:none;margin-bottom:12px;font-family:'Cascadia Code','Consolas',monospace;resize:vertical;min-height:80px;line-height:1.5}
+.wl-modal textarea:focus{border-color:var(--accent)}
+.wl-drop-zone{border:2px dashed var(--border);border-radius:10px;padding:24px;text-align:center;color:var(--txt2);font-size:.85rem;margin-bottom:12px;transition:all .2s;cursor:pointer}
+.wl-drop-zone:hover,.wl-drop-zone.dragover{border-color:var(--accent);color:var(--accent);background:rgba(79,195,247,.05)}
+.wl-group-list{margin-top:16px;border-top:1px solid var(--border);padding-top:12px}
+.wl-group-item{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:6px;margin-bottom:4px;font-size:.85rem;transition:background .15s}
+.wl-group-item:hover{background:var(--bg3)}
+.wl-group-item .wl-gi-name{font-weight:600;color:var(--txt)}
+.wl-group-item .wl-gi-count{color:var(--txt2);font-size:.75rem;margin-left:8px}
+.wl-group-item .wl-gi-del{background:none;border:none;color:var(--txt2);cursor:pointer;font-size:.9rem;padding:2px 6px;border-radius:4px;transition:all .15s}
+.wl-group-item .wl-gi-del:hover{color:var(--red);background:rgba(239,83,80,.1)}
+.wl-actions{display:flex;gap:8px;margin-top:12px}
+.wl-actions .btn{flex:1;justify-content:center}
+
+/* ===== River Chart Tabs & Legend ===== */
+.river-tabs{display:flex;gap:4px;margin-bottom:12px}
+.river-tab{padding:8px 20px;border-radius:8px 8px 0 0;border:1px solid var(--border);border-bottom:none;background:var(--bg3);color:var(--txt2);cursor:pointer;font-size:.85rem;font-family:inherit;transition:all .2s}
+.river-tab:hover{color:var(--txt);background:var(--bg4)}
+.river-tab.active{background:var(--accent);color:#0a0e17;font-weight:600;border-color:var(--accent)}
+.river-legend{display:flex;justify-content:center;gap:16px;padding:12px 0 4px;flex-wrap:wrap}
+.river-legend-item{display:flex;align-items:center;gap:6px;font-size:.8rem;color:var(--txt2)}
+.river-legend-item .rl-swatch{width:16px;height:10px;border-radius:2px;display:inline-block}
+.river-zone-badge{display:inline-block;padding:3px 12px;border-radius:12px;font-size:.8rem;font-weight:600;margin-left:8px}
+
+/* ===== Heatmap Tabs ===== */
+.hm-tabs{display:flex;gap:4px;margin-bottom:12px}
+.hm-tab{padding:8px 20px;border-radius:8px 8px 0 0;border:1px solid var(--border);border-bottom:none;background:var(--bg3);color:var(--txt2);cursor:pointer;font-size:.85rem;font-family:inherit;transition:all .2s}
+.hm-tab:hover{color:var(--txt);background:var(--bg4)}
+.hm-tab.active{background:var(--accent);color:#0a0e17;font-weight:600;border-color:var(--accent)}
+
+/* ===== K-Line Checkbox Panel ===== */
+.kline-lines-panel{display:flex;flex-wrap:wrap;gap:4px 10px;padding:8px 4px;font-size:.78rem}
+.kline-lines-panel label{display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--txt2);transition:color .2s;user-select:none;white-space:nowrap}
+.kline-lines-panel label:hover{color:var(--txt)}
+.kline-lines-panel input[type="checkbox"]{display:none}
+.kline-lines-panel .kl-chk{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border:2px solid currentColor;border-radius:3px;flex-shrink:0;transition:all .15s;font-size:12px;font-weight:900;line-height:1;color:inherit;-webkit-text-fill-color:transparent;user-select:none;background:transparent}
+.kline-lines-panel input[type="checkbox"]:checked+.kl-chk{background:currentColor;-webkit-text-fill-color:#0a0e17}
+.kline-lines-panel .kl-price{opacity:.6;font-size:.72rem;margin-left:1px}
+
+/* ===== Responsive ===== */
+@media(max-width:768px){
+  .main{padding:16px}
+  .overview-card{flex-direction:column;align-items:flex-start}
+  .overview-stats{width:100%}
+  .chart-container{height:360px}
+  .assumptions-panel{flex-direction:column;align-items:stretch}
+  .assumptions-panel .ap-group{min-width:100%}
+  .val-grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .tabs{gap:0}
+  .tab{padding:8px 12px;font-size:.8rem}
+  .navbar{padding:0 12px}
+  .nav-brand{font-size:1rem}
+  .nav-search input{width:140px}
+  .nav-search input:focus{width:180px}
+}
+@media(max-width:480px){
+  .val-grid{grid-template-columns:1fr 1fr}
+  .ov-stat{min-width:70px;padding:6px 10px}
+}
+</style>
+</head>
+<body>
+
+<!-- Watchlist Modal -->
+<div class="wl-modal-overlay" id="wlOverlay" onclick="if(event.target===this)closeWatchlistModal()">
+  <div class="wl-modal">
+    <button class="wl-close" onclick="closeWatchlistModal()">&times;</button>
+    <h3 id="wlModalTitle">管理自選股</h3>
+    <div id="wlModalBody"></div>
+  </div>
+</div>
+<input type="file" id="csvFileInput" accept=".csv,.txt" style="display:none" onchange="handleCSVFile(this)">
+
+<!-- Model Info Modal -->
+<div class="model-info-overlay" id="modelInfoOverlay" onclick="if(event.target===this)closeModelInfo()">
+  <div class="model-info-modal">
+    <button class="mim-close" onclick="closeModelInfo()">&times;</button>
+    <h3 id="mimTitle"></h3>
+    <div id="mimTag"></div>
+    <div class="mim-formula" id="mimFormula"></div>
+    <div class="mim-desc" id="mimDesc"></div>
+  </div>
+</div>
+
+<!-- Navbar -->
+<nav class="navbar">
+  <div class="nav-brand" onclick="goHome()" style="cursor:pointer" title="回首頁">📊 估值分析</div>
+  <div class="nav-search">
+    <input type="text" id="searchInput" placeholder="搜尋股票代碼或名稱..." oninput="handleSearch(this.value)" onkeydown="if(event.key==='Enter')pickFirstMatch()" autocomplete="off">
+    <div id="searchDropdown" class="search-dropdown"></div>
+  </div>
+</nav>
+
+<!-- Main Content -->
+<div class="main" id="main">
+  <div class="loading">載入中...</div>
+</div>
+
+<script>
+/* ========================================================================
+   State
+   ======================================================================== */
+let currentSymbol = '2330.TW';
+let valuationData = null;
+let stockList = [];
+let chartInstances = {};
+let activeTab = 'football';
+let renderedTabs = {};
+let peHistoryCache = {};
+let currentRiverType = 'pe';
+
+/* ========================================================================
+   Model Info — 估值模型公式與說明
+   ======================================================================== */
+const MODEL_INFO = {
+  ddm: {
+    name: '股息折現模型 (DDM)',
+    category: 'absolute',
+    formula: '目標價 = D₁ / (r - g)\n\nD₁ = 預期下期股利\nr  = 要求報酬率 (WACC)\ng  = 股利長期成長率',
+    desc: '<p>DDM（Dividend Discount Model）是最經典的絕對估值法，認為股票價值等於未來所有股利的折現總和。</p><p>適用於股利政策穩定、持續配息的公司（如金融股、電信股）。成長股因配息率低，此模型可能低估其價值。</p><p><b>注意：</b>當 g 接近或大於 r 時，模型會失效（結果趨向無限大）。</p>',
+  },
+  dcf: {
+    name: '現金流折現模型 (DCF)',
+    category: 'absolute',
+    formula: '企業價值 = Σ FCFₜ/(1+WACC)ᵗ + 終值/(1+WACC)ⁿ\n終值 = FCFₙ × (1+g) / (WACC - g)\n每股價值 = (企業價值 - 淨負債) / 流通股數',
+    desc: '<p>DCF（Discounted Cash Flow）將企業未來自由現金流折現回現在，是理論上最完整的估值方法。</p><p>模型對 WACC（加權平均資金成本）和終端成長率 g 非常敏感，微小的參數變動可能導致估值大幅變化。</p><p>適合現金流穩定可預測的成熟企業，不適合早期虧損或現金流不穩定的公司。</p>',
+  },
+  pe: {
+    name: '本益比法 (P/E)',
+    category: 'relative',
+    formula: '目標價 = EPS × 合理本益比\n\nEPS = 每股盈餘 (最近年度)\n合理PE = 產業平均本益比',
+    desc: '<p>本益比法是最常用的相對估值法。將每股盈餘乘以合理的本益比倍數，得到目標股價。</p><p>合理 PE 通常參考同業平均、歷史平均或市場整體水準。高成長公司通常享有較高 PE。</p><p><b>限制：</b>不適用於虧損或盈餘不穩定的公司。</p>',
+  },
+  pb: {
+    name: '股價淨值比法 (P/B)',
+    category: 'relative',
+    formula: '目標價 = BVPS × 合理淨值比\n\nBVPS = 每股淨值\n合理PB = 產業平均淨值比',
+    desc: '<p>P/B 法以每股淨值為基礎，乘以合理的股價淨值比來估算目標價。</p><p>適合資產密集型產業（如金融、營建、鋼鐵），因其帳面資產價值較具意義。</p><p>科技或品牌公司的無形資產多，帳面淨值可能低估實際價值。PB < 1 可能暗示股價低於清算價值。</p>',
+  },
+  ps: {
+    name: '股價營收比法 (P/S)',
+    category: 'relative',
+    formula: '目標價 = SPS × 合理股價營收比\n\nSPS = 每股營收 = 總營收 / 股數\n合理PS = 產業平均 P/S',
+    desc: '<p>P/S 法以營收為基礎，適合尚未獲利但營收成長快速的公司（如早期科技股）。</p><p>營收不受折舊、攤提等會計處理影響，比盈餘更難被操縱。</p><p><b>限制：</b>不考慮獲利能力，高營收但低毛利的公司可能被高估。</p>',
+  },
+  ev_sales: {
+    name: 'EV/Sales',
+    category: 'relative',
+    formula: '企業價值 = EV/S × 營收\n每股價值 = (企業價值 - 淨負債) / 股數\n\nEV = 市值 + 負債 - 現金',
+    desc: '<p>EV/Sales 與 P/S 類似，但使用企業價值（EV）取代市值，能更完整反映公司的資本結構。</p><p>考慮了負債水準，比 P/S 更適合比較不同槓桿程度的公司。</p>',
+  },
+  pcf: {
+    name: '股價現金流比法 (P/CF)',
+    category: 'relative',
+    formula: '目標價 = CFPS × 合理 P/CF\n\nCFPS = 每股營業現金流\n合理P/CF = 產業平均 P/CF',
+    desc: '<p>以營業現金流取代盈餘進行估值。現金流比盈餘更難被會計手法操縱，更能反映公司實際的現金創造能力。</p><p>適合折舊攤提金額大、帳面盈餘與實際現金流差異大的公司（如製造業、電信業）。</p>',
+  },
+  pfcf: {
+    name: '股價自由現金流比法 (P/FCF)',
+    category: 'relative',
+    formula: '目標價 = FCFPS × 合理 P/FCF\n\nFCFPS = 每股自由現金流\nFCF = 營業現金流 - 資本支出',
+    desc: '<p>自由現金流（FCF）是扣除維持營運所需資本支出後，真正可分配給股東的現金。</p><p>比 P/CF 更保守，更能反映公司對股東的實際回報能力。適合評估成熟穩定企業。</p><p><b>注意：</b>高資本支出的成長期公司 FCF 可能為負。</p>',
+  },
+  ptbv: {
+    name: '股價有形淨值比 (P/TBV)',
+    category: 'relative',
+    formula: '目標價 = TBVPS × 合理 P/TBV\n\nTBVPS = 有形淨值 / 股數\n有形淨值 = 淨資產 - 無形資產 - 商譽',
+    desc: '<p>只計算有形資產的淨值，排除商譽和無形資產等難以變現的項目。</p><p>比 P/B 更保守，適合評估公司的清算價值或重資產行業。</p>',
+  },
+  pnav: {
+    name: '股價淨資產比 (P/NAV)',
+    category: 'relative',
+    formula: '目標價 = NAVPS × 合理 P/NAV\n\nNAVPS = 每股淨資產\nNAV = 總資產 - 總負債',
+    desc: '<p>以每股淨資產為基礎，概念類似 P/B 但更著重資產面的估值。</p><p>常用於資產管理公司、投資控股公司或房地產公司，其 NAV 能反映持有資產的市場價值。</p>',
+  },
+  ev_ebit: {
+    name: 'EV/EBIT',
+    category: 'relative',
+    formula: '企業價值 = EV/EBIT × EBIT\n每股價值 = (企業價值 - 淨負債) / 股數\n\nEBIT = 營業利益（稅前息前利潤）',
+    desc: '<p>EV/EBIT 衡量企業價值相對於營業利益的倍數。比 P/E 更能排除資本結構與稅率差異的影響。</p><p>適合跨國或跨行業比較，因為 EBIT 不受不同國家稅制影響。</p>',
+  },
+  pegy: {
+    name: 'PEGY 比率',
+    category: 'relative',
+    formula: '目標價 = EPS × (成長率 + 殖利率) × 合理PEGY\n\nPEGY = PE / (盈餘成長率 + 股息殖利率)\n合理 PEGY ≈ 1.0',
+    desc: '<p>PEGY 是 PEG 的改良版，由 Peter Lynch 提出。在成長率之外加入股息殖利率，更適合評估有配息的成長股。</p><p>PEGY < 1 通常表示股價被低估。適合同時具有成長性和配息的公司。</p>',
+  },
+  peg: {
+    name: 'PEG 比率',
+    category: 'relative',
+    formula: '目標價 = EPS × 成長率 × 合理PEG\n\nPEG = PE / 盈餘成長率 (%)\n合理 PEG ≈ 1.0',
+    desc: '<p>PEG 由 Peter Lynch 推廣，將本益比與盈餘成長率結合，用來評估股價是否合理反映成長性。</p><p>PEG < 1 表示股價相對成長率偏低（可能低估），PEG > 1.5 則可能過高。</p><p><b>限制：</b>依賴未來盈餘成長率預估，若預估錯誤會導致誤判。</p>',
+  },
+  ev_ebitda: {
+    name: 'EV/EBITDA',
+    category: 'relative',
+    formula: '企業價值 = EV/EBITDA × EBITDA\n每股價值 = (企業價值 - 淨負債) / 股數\n\nEBITDA = 稅前息前折舊攤銷前利潤',
+    desc: '<p>EV/EBITDA 是併購估值最常用的指標之一。EBITDA 排除了折舊、攤提、利息與稅務的影響，更接近企業的現金獲利能力。</p><p>適合跨公司、跨國比較，也常用於私募基金與投資銀行的交易估值。</p><p>一般而言，EV/EBITDA < 8 可能偏低估，> 15 則偏高估（視產業而定）。</p>',
+  },
+  graham: {
+    name: 'Graham 公式',
+    category: 'absolute',
+    formula: 'V = EPS × (8.5 + 2g)\n\n8.5 = 零成長股的合理 PE\ng   = 未來 7-10 年預期年成長率 (%)\n\n改良版：V = EPS × (8.5 + 2g) × 4.4 / Y\nY = 目前 AAA 公司債殖利率',
+    desc: '<p>由「價值投資之父」Benjamin Graham 提出的簡易估值公式。將成長率轉換為合理本益比，再乘以 EPS 得到內在價值。</p><p>8.5 代表零成長股的合理 PE，每增加 1% 的成長率，PE 增加 2 倍。</p><p>此公式簡單直觀，但假設較為保守，適合作為估值的下限參考。</p>',
+  },
+};
+
+function showModelInfo(modelId) {
+  const info = MODEL_INFO[modelId];
+  if (!info) return;
+  document.getElementById('mimTitle').textContent = info.name;
+  document.getElementById('mimTag').innerHTML = `<span class="mim-tag ${info.category}">${info.category === 'absolute' ? '絕對估值' : '相對估值'}</span>`;
+  document.getElementById('mimFormula').textContent = info.formula;
+  document.getElementById('mimDesc').innerHTML = info.desc;
+  document.getElementById('modelInfoOverlay').classList.add('show');
+}
+
+function closeModelInfo() {
+  document.getElementById('modelInfoOverlay').classList.remove('show');
+}
+
+// Close on Esc
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModelInfo(); });
+
+const NUM_FMT = new Intl.NumberFormat('zh-TW');
+
+/* ========================================================================
+   Init
+   ======================================================================== */
+async function init() {
+  try {
+    const resp = await fetchJSON('/api/stocks');
+    stockList = Array.isArray(resp) ? resp : (resp.stocks || []);
+  } catch(e) {
+    stockList = [];
+  }
+  await loadHomepage();
+}
+
+let currentView = 'home'; // 'home' or 'stock'
+
+/* ========================================================================
+   Homepage
+   ======================================================================== */
+async function loadHomepage() {
+  currentView = 'home';
+  const mainEl = document.getElementById('main');
+  mainEl.style.padding = '0';
+  mainEl.style.maxWidth = 'none';
+  mainEl.innerHTML = '<div class="loading">正在從 TWSE/TPEX 取得全市場普通股數據並計算估值...</div>';
+
+  try {
+    const resp = await fetchJSON('/api/rankings');
+    const rankings = resp.rankings || [];
+    // 用 rankings 資料更新搜尋用 stockList（比原本更完整）
+    if (rankings.length > stockList.length) {
+      stockList = rankings.map(r => ({ symbol: r.symbol, name: r.name, industry: r.industry }));
+    }
+    renderHomepage(rankings);
+  } catch(e) {
+    mainEl.innerHTML = `<div class="loading" style="color:var(--red)">載入失敗: ${e.message}</div>`;
+  }
+}
+
+function goHome() {
+  loadHomepage();
+}
+
+let rankingsData = [];
+let currentMethod = 'consensus';
+let currentWatchlist = '__all__'; // '__all__' = 全部
+let watchlistGroups = {}; // { groupName: ['2330.TW', '2317.TW', ...] }
+let rankingSortState = { under: { col: null, dir: null }, over: { col: null, dir: null } };
+
+const WL_STORAGE_KEY = 'valuation_watchlists';
+
+// 讀取 localStorage 的自選股
+function loadWatchlists() {
+  try {
+    const saved = localStorage.getItem(WL_STORAGE_KEY);
+    if (saved) watchlistGroups = JSON.parse(saved);
+  } catch(e) { watchlistGroups = {}; }
+}
+function saveWatchlists() {
+  try { localStorage.setItem(WL_STORAGE_KEY, JSON.stringify(watchlistGroups)); } catch(e) {}
+}
+loadWatchlists();
+
+const METHOD_LABELS = {
+  consensus: '共識中位數',
+  pe: '本益比法 (PE)',
+  pb: '淨值比法 (PB)',
+  ddm: '殖利率法 (DDM)',
+  graham: 'Graham 公式',
+  dcf: '現金流折現 (DCF)',
+  ps: '股價營收比 (PS)',
+  pcf: '現金流比 (P/CF)',
+  pfcf: '自由現金流比 (P/FCF)',
+  ptbv: '有形淨值比 (P/TBV)',
+  pnav: '淨資產比 (P/NAV)',
+  ev_sales: 'EV/Sales',
+  ev_ebit: 'EV/EBIT',
+  ev_ebitda: 'EV/EBITDA',
+  peg: 'PEG',
+  pegy: 'PEGY',
+};
+const METHOD_ORDER = ['consensus','pe','pb','ddm','graham','dcf','ps','pcf','pfcf','ptbv','pnav','ev_sales','ev_ebit','ev_ebitda','peg','pegy'];
+
+let currentRankingTab = 'under'; // 'under' or 'over'
+
+function renderHomepage(rankings) {
+  rankingsData = rankings;
+  const mainEl = document.getElementById('main');
+  const totalCount = rankings.length;
+
+  // 偵測可用的估值方法
+  const availableMethods = new Set(['consensus']);
+  for (const r of rankings) {
+    if (r.byModel) {
+      for (const key of Object.keys(r.byModel)) {
+        if (key !== 'consensus') availableMethods.add(key);
+      }
+    }
+  }
+
+  const methodButtons = METHOD_ORDER
+    .filter(m => availableMethods.has(m))
+    .map(m => `<button class="method-btn${m === currentMethod ? ' active' : ''}" onclick="switchMethod('${m}')">${METHOD_LABELS[m] || m}</button>`)
+    .join('');
+
+  mainEl.style.padding = '0';
+  mainEl.style.maxWidth = 'none';
+  mainEl.innerHTML = `
+    <div class="home-layout">
+      <div class="home-sidebar">
+        <div class="hs-title">估值方法</div>
+        <div class="method-list" id="methodList">${methodButtons}</div>
+        <div class="hs-title">自選股篩選</div>
+        <div class="sidebar-wl" id="watchlistBar">${renderWatchlistBar()}</div>
+      </div>
+      <div class="home-content">
+        <div class="home-header">
+          <h1>台股估值排行榜</h1>
+          <p>涵蓋上市櫃 ${totalCount} 檔普通股</p>
+        </div>
+        <div id="rankingTabsWrap"></div>
+        <div id="rankingContent"></div>
+      </div>
+    </div>
+  `;
+
+  renderRankingContent();
+}
+
+function renderWatchlistBar() {
+  const groups = Object.keys(watchlistGroups);
+  const options = [`<option value="__all__"${currentWatchlist === '__all__' ? ' selected' : ''}>全部股票</option>`]
+    .concat(groups.map(g => `<option value="${g}"${currentWatchlist === g ? ' selected' : ''}>${g} (${watchlistGroups[g].length})</option>`))
+    .join('');
+
+  return `
+    <select class="wl-select" onchange="switchWatchlist(this.value)" title="篩選自選股組別">${options}</select>
+    <button class="wl-btn" onclick="openWatchlistModal()" title="管理自選股">
+      <svg viewBox="0 0 20 20"><path d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z"/></svg>
+      管理
+    </button>
+    <button class="wl-btn" onclick="document.getElementById('csvFileInput').click()" title="匯入 CSV">
+      <svg viewBox="0 0 20 20"><path d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z"/></svg>
+      匯入 CSV
+    </button>
+  `;
+}
+
+function switchWatchlist(name) {
+  currentWatchlist = name;
+  rankingSortState = { under: { col: null, dir: null }, over: { col: null, dir: null } };
+  // 同步 select
+  const sel = document.querySelector('.wl-select');
+  if (sel) sel.value = name;
+  renderRankingContent();
+}
+
+function switchMethod(method) {
+  currentMethod = method;
+  rankingSortState = { under: { col: null, dir: null }, over: { col: null, dir: null } };
+  document.querySelectorAll('.method-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.textContent === (METHOD_LABELS[method] || method));
+  });
+  renderRankingContent();
+}
+
+// ── 自選股管理 Modal ──────────────────────────────────────
+function openWatchlistModal() {
+  const overlay = document.getElementById('wlOverlay');
+  document.getElementById('wlModalTitle').textContent = '管理自選股';
+  renderWatchlistModalBody();
+  overlay.classList.add('show');
+}
+function closeWatchlistModal() {
+  document.getElementById('wlOverlay').classList.remove('show');
+}
+
+function renderWatchlistModalBody() {
+  const body = document.getElementById('wlModalBody');
+  const groups = Object.keys(watchlistGroups);
+
+  const groupListHTML = groups.length > 0
+    ? groups.map(g => `
+      <div class="wl-group-item">
+        <span><span class="wl-gi-name">${g}</span><span class="wl-gi-count">${watchlistGroups[g].length} 檔</span></span>
+        <span>
+          <button class="wl-gi-del" onclick="editWatchlistGroup('${g}')" title="編輯">✎</button>
+          <button class="wl-gi-del" onclick="deleteWatchlistGroup('${g}')" title="刪除">✕</button>
+        </span>
+      </div>`).join('')
+    : '<div style="color:var(--txt2);font-size:.85rem;padding:8px 0">尚無自選股組別</div>';
+
+  body.innerHTML = `
+    <div>
+      <label>新增自選股組別</label>
+      <input type="text" id="wlNewName" placeholder="組別名稱（如：核心持股、觀察名單）">
+      <label>股票代碼（每行一個，或以逗號分隔）</label>
+      <textarea id="wlNewSymbols" placeholder="2330&#10;2317&#10;2454&#10;或 2330,2317,2454"></textarea>
+      <div class="wl-drop-zone" id="wlDropZone" onclick="document.getElementById('csvFileInput').click()"
+           ondragover="event.preventDefault();this.classList.add('dragover')"
+           ondragleave="this.classList.remove('dragover')"
+           ondrop="event.preventDefault();this.classList.remove('dragover');handleDroppedFile(event)">
+        📁 拖曳 CSV 檔案到此處，或點擊選擇檔案
+      </div>
+      <div class="wl-actions">
+        <button class="btn btn-primary" onclick="addWatchlistGroup()">新增組別</button>
+      </div>
+    </div>
+    <div class="wl-group-list">
+      <label style="margin-bottom:8px">現有組別</label>
+      ${groupListHTML}
+    </div>
+  `;
+}
+
+function addWatchlistGroup() {
+  const nameInput = document.getElementById('wlNewName');
+  const symbolsInput = document.getElementById('wlNewSymbols');
+  const name = (nameInput.value || '').trim();
+  const raw = (symbolsInput.value || '').trim();
+
+  if (!name) { nameInput.focus(); nameInput.style.borderColor = 'var(--red)'; return; }
+  const symbols = parseSymbolList(raw);
+  if (symbols.length === 0) { symbolsInput.focus(); symbolsInput.style.borderColor = 'var(--red)'; return; }
+
+  watchlistGroups[name] = symbols;
+  saveWatchlists();
+  renderWatchlistModalBody();
+  refreshWatchlistBar();
+}
+
+function editWatchlistGroup(name) {
+  const symbols = watchlistGroups[name] || [];
+  document.getElementById('wlNewName').value = name;
+  document.getElementById('wlNewSymbols').value = symbols.map(s => s.replace('.TW', '')).join('\n');
+}
+
+function deleteWatchlistGroup(name) {
+  delete watchlistGroups[name];
+  saveWatchlists();
+  if (currentWatchlist === name) currentWatchlist = '__all__';
+  renderWatchlistModalBody();
+  refreshWatchlistBar();
+  renderRankingContent();
+}
+
+function refreshWatchlistBar() {
+  const bar = document.getElementById('watchlistBar');
+  if (bar) bar.innerHTML = renderWatchlistBar();
+}
+
+function parseSymbolList(raw) {
+  // 支援逗號、換行、空格、tab 分隔
+  return raw.split(/[,\n\r\t\s]+/)
+    .map(s => s.trim().replace(/^\s*#.*/, ''))  // 移除註解行
+    .filter(s => s && /^\d{4,6}/.test(s))
+    .map(s => {
+      const code = s.replace(/\.TW$/i, '').replace(/\.TWO$/i, '');
+      return code + '.TW';
+    });
+}
+
+function handleCSVFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const text = e.target.result;
+    importCSVText(text, file.name);
+  };
+  reader.readAsText(file, 'UTF-8');
+  input.value = ''; // reset
+}
+
+function handleDroppedFile(event) {
+  const file = event.dataTransfer.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const text = e.target.result;
+    importCSVText(text, file.name);
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function importCSVText(text, filename) {
+  // 嘗試從 CSV 中擷取股票代碼
+  // 支援格式：純代碼列表、或有欄位名的 CSV（取第一欄）
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  const symbols = [];
+
+  for (const line of lines) {
+    const cols = line.split(',');
+    const first = (cols[0] || '').trim().replace(/"/g, '');
+    // 跳過表頭
+    if (/^(stock|symbol|代碼|股票|code)/i.test(first)) continue;
+    if (/^\d{4,6}/.test(first)) {
+      symbols.push(first.replace(/\.TW$/i, '').replace(/\.TWO$/i, '') + '.TW');
+    }
+  }
+
+  if (symbols.length === 0) {
+    alert('未能從檔案中解析出股票代碼。\n支援格式：每行一個代碼，或 CSV 第一欄為代碼。');
+    return;
+  }
+
+  // 檢查 modal 是否開啟
+  const overlay = document.getElementById('wlOverlay');
+  if (overlay.classList.contains('show')) {
+    // 填入到 modal 的輸入欄
+    const nameInput = document.getElementById('wlNewName');
+    const symbolsInput = document.getElementById('wlNewSymbols');
+    if (!nameInput.value.trim()) {
+      nameInput.value = filename.replace(/\.[^.]+$/, '');
+    }
+    symbolsInput.value = symbols.map(s => s.replace('.TW', '')).join('\n');
+  } else {
+    // 直接建立新組別
+    const groupName = filename.replace(/\.[^.]+$/, '') || '匯入自選股';
+    watchlistGroups[groupName] = symbols;
+    saveWatchlists();
+    currentWatchlist = groupName;
+    refreshWatchlistBar();
+    renderRankingContent();
+  }
+}
+
+// ── 排序邏輯 ──────────────────────────────────────────────
+
+// 欄位定義：key 用於排序取值
+function getColumnDefs(extraCols) {
+  const baseCols = [
+    { key: 'rank', header: '#', align: 'center', getValue: (r, i) => i + 1 },
+    { key: 'name', header: '股票', align: 'left', getValue: r => r.name },
+    { key: 'industry', header: '產業', align: 'left', getValue: r => r.industry },
+  ];
+  const extraDefs = extraCols.map((c, idx) => ({
+    key: 'extra_' + idx,
+    header: c.header,
+    align: c.align,
+    getValue: r => { const v = c.get(r); return v === '--' ? null : parseFloat(String(v).replace('%', '')); },
+    getRaw: c.get,
+  }));
+  const endCols = [
+    { key: 'price', header: '現價', align: 'right', getValue: r => r.currentPrice },
+    { key: 'target', header: '目標價', align: 'right', getValue: r => r._target || r.targetPrice },
+    { key: 'premium', header: '折溢價', align: 'right', getValue: r => r._premium != null ? r._premium : r.premium },
+  ];
+  return [...baseCols, ...extraDefs, ...endCols];
+}
+
+function sortRankingList(list, colKey, dir, colDefs) {
+  const colDef = colDefs.find(c => c.key === colKey);
+  if (!colDef || colKey === 'rank') return list; // rank 不排序
+
+  const sorted = [...list].sort((a, b) => {
+    let va = colDef.getValue(a);
+    let vb = colDef.getValue(b);
+    // null 排最後
+    if (va == null && vb == null) return 0;
+    if (va == null) return 1;
+    if (vb == null) return -1;
+    if (typeof va === 'string') {
+      return dir === 'asc' ? va.localeCompare(vb, 'zh-TW') : vb.localeCompare(va, 'zh-TW');
+    }
+    return dir === 'asc' ? va - vb : vb - va;
+  });
+  return sorted;
+}
+
+function handleSort(tableId, colKey) {
+  const stateKey = tableId === 'under' ? 'under' : 'over';
+  const state = rankingSortState[stateKey];
+  if (state.col === colKey) {
+    state.dir = state.dir === 'asc' ? 'desc' : state.dir === 'desc' ? null : 'asc';
+    if (state.dir === null) state.col = null;
+  } else {
+    state.col = colKey;
+    state.dir = 'asc';
+  }
+  renderRankingContent();
+}
+
+// 各估值方法對應的額外欄位
+const METHOD_EXTRA_COLS = {
+  consensus: [
+    { header: '模型數', get: r => r.modelCount || '--', align: 'center' },
+  ],
+  pe: [
+    { header: 'PE', get: r => r.pe != null ? r.pe.toFixed(1) : '--', align: 'right' },
+    { header: 'EPS(4Q)', get: r => (r.pe && r.currentPrice) ? (r.currentPrice / r.pe).toFixed(2) : '--', align: 'right' },
+  ],
+  pb: [
+    { header: 'PB', get: r => r.pb != null ? r.pb.toFixed(2) : '--', align: 'right' },
+    { header: 'BVPS', get: r => (r.pb && r.currentPrice) ? (r.currentPrice / r.pb).toFixed(1) : '--', align: 'right' },
+  ],
+  ddm: [
+    { header: '殖利率', get: r => r.yield != null ? r.yield.toFixed(2) + '%' : '--', align: 'right' },
+    { header: '現金股利', get: r => (r.yield && r.currentPrice) ? (r.currentPrice * r.yield / 100).toFixed(2) : '--', align: 'right' },
+  ],
+  graham: [
+    { header: 'PE', get: r => r.pe != null ? r.pe.toFixed(1) : '--', align: 'right' },
+    { header: 'EPS(4Q)', get: r => (r.pe && r.currentPrice) ? (r.currentPrice / r.pe).toFixed(2) : '--', align: 'right' },
+  ],
+  dcf: [
+    { header: 'PE', get: r => r.pe != null ? r.pe.toFixed(1) : '--', align: 'right' },
+    { header: 'ROE', get: r => {
+      let roe = r.roe;
+      if (roe == null && r.pe > 0 && r.pb > 0) roe = (r.pb / r.pe) * 100;
+      return roe != null ? roe.toFixed(1) + '%' : '--';
+    }, align: 'right' },
+  ],
+  ps: [
+    { header: 'PE', get: r => r.pe != null ? r.pe.toFixed(1) : '--', align: 'right' },
+    { header: '殖利率', get: r => r.yield != null ? r.yield.toFixed(2) + '%' : '--', align: 'right' },
+  ],
+  pcf: [
+    { header: 'PE', get: r => r.pe != null ? r.pe.toFixed(1) : '--', align: 'right' },
+    { header: '殖利率', get: r => r.yield != null ? r.yield.toFixed(2) + '%' : '--', align: 'right' },
+  ],
+  pfcf: [
+    { header: 'PE', get: r => r.pe != null ? r.pe.toFixed(1) : '--', align: 'right' },
+    { header: '殖利率', get: r => r.yield != null ? r.yield.toFixed(2) + '%' : '--', align: 'right' },
+  ],
+  ptbv: [
+    { header: 'PB', get: r => r.pb != null ? r.pb.toFixed(2) : '--', align: 'right' },
+    { header: 'BVPS', get: r => (r.pb && r.currentPrice) ? (r.currentPrice / r.pb).toFixed(1) : '--', align: 'right' },
+  ],
+  pnav: [
+    { header: 'PB', get: r => r.pb != null ? r.pb.toFixed(2) : '--', align: 'right' },
+    { header: 'BVPS', get: r => (r.pb && r.currentPrice) ? (r.currentPrice / r.pb).toFixed(1) : '--', align: 'right' },
+  ],
+  ev_sales: [
+    { header: 'PE', get: r => r.pe != null ? r.pe.toFixed(1) : '--', align: 'right' },
+    { header: 'PB', get: r => r.pb != null ? r.pb.toFixed(2) : '--', align: 'right' },
+  ],
+  ev_ebit: [
+    { header: 'PE', get: r => r.pe != null ? r.pe.toFixed(1) : '--', align: 'right' },
+    { header: 'PB', get: r => r.pb != null ? r.pb.toFixed(2) : '--', align: 'right' },
+  ],
+  ev_ebitda: [
+    { header: 'PE', get: r => r.pe != null ? r.pe.toFixed(1) : '--', align: 'right' },
+    { header: 'PB', get: r => r.pb != null ? r.pb.toFixed(2) : '--', align: 'right' },
+  ],
+  peg: [
+    { header: 'PE', get: r => r.pe != null ? r.pe.toFixed(1) : '--', align: 'right' },
+    { header: 'EPS(4Q)', get: r => (r.pe && r.currentPrice) ? (r.currentPrice / r.pe).toFixed(2) : '--', align: 'right' },
+  ],
+  pegy: [
+    { header: 'PE', get: r => r.pe != null ? r.pe.toFixed(1) : '--', align: 'right' },
+    { header: '殖利率', get: r => r.yield != null ? r.yield.toFixed(2) + '%' : '--', align: 'right' },
+  ],
+};
+
+// ── 排行榜參數定義 ────────────────────────────────────────
+// 各估值法可調整的參數，及客戶端重算邏輯
+const METHOD_PARAMS = {
+  pe: {
+    params: [{ key: 'fairPE', label: '合理 PE', default: 15, step: 0.5, min: 1, max: 100 }],
+    calc: (r, p) => {
+      if (!r.pe || r.pe <= 0) return null;
+      const eps = r.currentPrice / r.pe;
+      return Math.round(eps * p.fairPE);
+    },
+  },
+  pb: {
+    params: [{ key: 'fairPB', label: '合理 PB', default: 2.0, step: 0.1, min: 0.1, max: 30 }],
+    calc: (r, p) => {
+      if (!r.pb || r.pb <= 0) return null;
+      const bvps = r.currentPrice / r.pb;
+      return Math.round(bvps * p.fairPB);
+    },
+  },
+  ddm: {
+    params: [{ key: 'requiredReturn', label: '要求報酬率 %', default: 8, step: 0.5, min: 1, max: 30 }],
+    calc: (r, p) => {
+      if (!r.yield || r.yield <= 0) return null;
+      const div = r.currentPrice * r.yield / 100;
+      return Math.round(div / (p.requiredReturn / 100));
+    },
+  },
+  graham: {
+    params: [
+      { key: 'grahamPE', label: '零成長 PE', default: 8.5, step: 0.5, min: 1, max: 20 },
+      { key: 'grahamG', label: '成長倍數', default: 2, step: 0.1, min: 0.5, max: 5 },
+    ],
+    calc: (r, p) => {
+      if (!r.pe || r.pe <= 0 || !r.pb || r.pb <= 0) return null;
+      const eps = r.currentPrice / r.pe;
+      const bvps = r.currentPrice / r.pb;
+      return Math.round(Math.sqrt(p.grahamPE * p.grahamG * eps * bvps));
+    },
+  },
+  ps: {
+    params: [{ key: 'fairPS', label: '合理 P/S', default: 2.0, step: 0.1, min: 0.1, max: 50 }],
+    calc: (r, p) => {
+      if (!r.pe || r.pe <= 0) return null;
+      const eps = r.currentPrice / r.pe;
+      const rps = eps / 0.10; // 假設淨利率 10%
+      return Math.round(rps * p.fairPS);
+    },
+  },
+  pcf: {
+    params: [{ key: 'fairPCF', label: '合理 P/CF', default: 10, step: 0.5, min: 1, max: 50 }],
+    calc: (r, p) => {
+      if (!r.pe || r.pe <= 0) return null;
+      const eps = r.currentPrice / r.pe;
+      const cfps = eps * 1.3; // OCF ≈ EPS × 1.3
+      return Math.round(cfps * p.fairPCF);
+    },
+  },
+  pfcf: {
+    params: [{ key: 'fairPFCF', label: '合理 P/FCF', default: 15, step: 0.5, min: 1, max: 50 }],
+    calc: (r, p) => {
+      if (!r.pe || r.pe <= 0) return null;
+      const eps = r.currentPrice / r.pe;
+      const fcfps = eps * 0.7; // FCF ≈ EPS × 0.7
+      return Math.round(fcfps * p.fairPFCF);
+    },
+  },
+  ptbv: {
+    params: [{ key: 'fairPTBV', label: '合理 P/TBV', default: 2.0, step: 0.1, min: 0.1, max: 20 }],
+    calc: (r, p) => {
+      if (!r.pb || r.pb <= 0) return null;
+      const bvps = r.currentPrice / r.pb;
+      return Math.round(bvps * p.fairPTBV);
+    },
+  },
+  pnav: {
+    params: [{ key: 'fairPNAV', label: '合理 P/NAV', default: 2.0, step: 0.1, min: 0.1, max: 20 }],
+    calc: (r, p) => {
+      if (!r.pb || r.pb <= 0) return null;
+      const bvps = r.currentPrice / r.pb;
+      const nav = bvps * 0.85; // NAV ≈ BVPS × 0.85
+      return Math.round(nav * p.fairPNAV);
+    },
+  },
+  ev_sales: {
+    params: [{ key: 'fairEVS', label: '合理 EV/S', default: 2.5, step: 0.1, min: 0.1, max: 30 }],
+    calc: (r, p) => {
+      if (!r.pe || r.pe <= 0) return null;
+      const eps = r.currentPrice / r.pe;
+      const rps = eps / 0.10;
+      return Math.round(rps * p.fairEVS / 1.1); // EV→equity 轉換
+    },
+  },
+  ev_ebit: {
+    params: [{ key: 'fairEVEBIT', label: '合理 EV/EBIT', default: 13, step: 0.5, min: 1, max: 50 }],
+    calc: (r, p) => {
+      if (!r.pe || r.pe <= 0) return null;
+      const eps = r.currentPrice / r.pe;
+      const ebitps = eps * 1.5; // EBIT ≈ EPS × 1.5
+      return Math.round(ebitps * p.fairEVEBIT / 1.1);
+    },
+  },
+  ev_ebitda: {
+    params: [{ key: 'fairEVEBITDA', label: '合理 EV/EBITDA', default: 10, step: 0.5, min: 1, max: 50 }],
+    calc: (r, p) => {
+      if (!r.pe || r.pe <= 0) return null;
+      const eps = r.currentPrice / r.pe;
+      const ebitdaps = eps * 2.0; // EBITDA ≈ EPS × 2.0
+      return Math.round(ebitdaps * p.fairEVEBITDA / 1.1);
+    },
+  },
+  peg: {
+    params: [{ key: 'fairPEG', label: '合理 PEG', default: 1.0, step: 0.1, min: 0.1, max: 5 }],
+    calc: (r, p) => {
+      if (!r.pe || r.pe <= 0) return null;
+      const eps = r.currentPrice / r.pe;
+      const g = 10; // 假設盈餘成長率 10%
+      const fairPE = p.fairPEG * g;
+      return Math.round(eps * fairPE);
+    },
+  },
+  pegy: {
+    params: [{ key: 'fairPEGY', label: '合理 PEGY', default: 1.0, step: 0.1, min: 0.1, max: 5 }],
+    calc: (r, p) => {
+      if (!r.pe || r.pe <= 0) return null;
+      const eps = r.currentPrice / r.pe;
+      const g = 10;
+      const y = r.yield || 0;
+      const fairPE = p.fairPEGY * (g + y);
+      return Math.round(eps * fairPE);
+    },
+  },
+  dcf: {
+    params: [
+      { key: 'wacc', label: 'WACC %', default: 8, step: 0.5, min: 3, max: 20 },
+      { key: 'tgr', label: '終端成長率 %', default: 2.5, step: 0.5, min: 0, max: 5 },
+    ],
+    calc: (r, p) => {
+      if (!r.pe || r.pe <= 0) return null;
+      const eps = r.currentPrice / r.pe;
+      const fcf = eps * 0.7;
+      const wacc = p.wacc / 100;
+      // 終端成長率：用於永續價值，上限 = wacc - 2%（確保合理 spread）
+      const tgr = Math.min(p.tgr / 100, wacc - 0.02);
+      if (wacc <= tgr + 0.01 || fcf <= 0) return null;
+      // 短期成長率：用 ROE × 留存率估算，或取 tgr × 1.5（短期高於長期）
+      const roe = (r.pb && r.pe && r.pe > 0 && r.pb > 0) ? (r.pb / r.pe) : 0.10;
+      const shortG = Math.min(Math.max(roe * 0.6, tgr), wacc); // ROE×留存率，但不超過 WACC
+      let pvFCF = 0, cf = fcf;
+      for (let y = 1; y <= 5; y++) { cf *= (1 + shortG); pvFCF += cf / Math.pow(1 + wacc, y); }
+      // 終端價值用 tgr（長期永續成長率，遠低於短期）
+      const tv = cf * (1 + tgr) / (wacc - tgr);
+      pvFCF += tv / Math.pow(1 + wacc, 5);
+      return Math.round(pvFCF);
+    },
+  },
+};
+
+// 存儲用戶自訂的參數值
+let rankingCustomParams = {};
+
+function getMethodParams(method) {
+  const def = METHOD_PARAMS[method];
+  if (!def) return {};
+  const result = {};
+  for (const p of def.params) {
+    result[p.key] = rankingCustomParams[p.key] != null ? rankingCustomParams[p.key] : p.default;
+  }
+  return result;
+}
+
+function renderParamsPanel(method) {
+  if (method === 'consensus') return '';
+  const def = METHOD_PARAMS[method];
+  const hasInfo = MODEL_INFO[method];
+  const infoBtn = hasInfo ? `<button class="vm-info-btn" onclick="event.stopPropagation();showModelInfo('${method}')" title="查看公式說明">?</button>` : '';
+
+  if (!def) {
+    // No params but may have model info
+    return infoBtn ? `<div class="ranking-params">${infoBtn}</div>` : '';
+  }
+
+  const inputs = def.params.map(p => {
+    const val = rankingCustomParams[p.key] != null ? rankingCustomParams[p.key] : p.default;
+    return `<div class="rp-group">
+      <label>${p.label}</label>
+      <input type="number" id="rp_${p.key}" value="${val}" step="${p.step}" min="${p.min}" max="${p.max}"
+             onkeydown="if(event.key==='Enter')applyRankingParams()">
+    </div>`;
+  }).join('');
+
+  return `<div class="ranking-params">
+    ${inputs}
+    <button class="rp-apply" onclick="applyRankingParams()">套用</button>
+    <button class="rp-reset" onclick="resetRankingParams()">重置</button>
+    ${infoBtn}
+  </div>`;
+}
+
+function applyRankingParams() {
+  const def = METHOD_PARAMS[currentMethod];
+  if (!def) return;
+  for (const p of def.params) {
+    const el = document.getElementById('rp_' + p.key);
+    if (el) {
+      const v = parseFloat(el.value);
+      if (!isNaN(v)) rankingCustomParams[p.key] = v;
+    }
+  }
+  rankingSortState = { under: { col: null, dir: null }, over: { col: null, dir: null } };
+  renderRankingContent();
+}
+
+function resetRankingParams() {
+  const def = METHOD_PARAMS[currentMethod];
+  if (!def) return;
+  for (const p of def.params) {
+    delete rankingCustomParams[p.key];
+  }
+  rankingSortState = { under: { col: null, dir: null }, over: { col: null, dir: null } };
+  renderRankingContent();
+}
+
+// 用自訂參數重算某股票的目標價
+function recalcTarget(r, method) {
+  const def = METHOD_PARAMS[method];
+  // 如果該方法有 calc 函數且用戶有自訂參數，用客戶端重算
+  if (def && def.calc) {
+    const hasCustom = def.params.some(p => rankingCustomParams[p.key] != null);
+    if (hasCustom) {
+      const params = getMethodParams(method);
+      const target = def.calc(r, params);
+      if (target && target > 0) {
+        const prem = +((r.currentPrice / target - 1) * 100).toFixed(1);
+        return { target, prem };
+      }
+      return null;
+    }
+  }
+  // 否則用伺服器端的數據
+  if (r.byModel && r.byModel[method]) {
+    return { target: r.byModel[method].target, prem: parseFloat(r.byModel[method].premium) };
+  }
+  return null;
+}
+
+function renderRankingContent() {
+  const container = document.getElementById('rankingContent');
+  if (!container) return;
+
+  // 自選股篩選
+  const wlSymbols = currentWatchlist !== '__all__' && watchlistGroups[currentWatchlist]
+    ? new Set(watchlistGroups[currentWatchlist])
+    : null;
+
+  // 根據選取的估值法重新計算折溢價
+  const mapped = rankingsData.map(r => {
+    if (wlSymbols && !wlSymbols.has(r.symbol)) return null;
+    let target, prem;
+    if (currentMethod === 'consensus') {
+      target = r.targetPrice;
+      prem = r.premium;
+    } else {
+      const result = recalcTarget(r, currentMethod);
+      if (!result) return null;
+      target = result.target;
+      prem = result.prem;
+    }
+    if (!target || target <= 0 || isNaN(prem)) return null;
+    return { ...r, _target: target, _premium: prem };
+  }).filter(Boolean);
+
+  // 分折價/溢價 (預設按折溢價排序)
+  let undervalued = mapped.filter(r => r._premium < 0).sort((a, b) => a._premium - b._premium);
+  let overvalued = mapped.filter(r => r._premium > 0).sort((a, b) => b._premium - a._premium);
+
+  const methodName = METHOD_LABELS[currentMethod] || currentMethod;
+  const extraCols = METHOD_EXTRA_COLS[currentMethod] || [];
+  const colDefs = getColumnDefs(extraCols);
+  const limit = wlSymbols ? 999 : 30;
+
+  // 如果有自訂排序，套用
+  if (rankingSortState.under.col) {
+    undervalued = sortRankingList(undervalued, rankingSortState.under.col, rankingSortState.under.dir, colDefs);
+  }
+  if (rankingSortState.over.col) {
+    overvalued = sortRankingList(overvalued, rankingSortState.over.col, rankingSortState.over.dir, colDefs);
+  }
+
+  const filterLabel = wlSymbols ? ` — ${currentWatchlist}` : '';
+  const underCount = undervalued.length;
+  const overCount = overvalued.length;
+
+  function buildTH(tableId) {
+    return colDefs.map(c => {
+      if (c.key === 'rank') return `<th style="text-align:center">#</th>`;
+      const state = rankingSortState[tableId];
+      const isActive = state.col === c.key;
+      const sortCls = isActive ? (state.dir === 'asc' ? ' sort-asc' : ' sort-desc') : '';
+      return `<th class="sortable${sortCls}" style="text-align:${c.align}" onclick="handleSort('${tableId}','${c.key}')">${c.header}</th>`;
+    }).join('');
+  }
+
+  // Render tabs
+  const tabsWrap = document.getElementById('rankingTabsWrap');
+  if (tabsWrap) {
+    tabsWrap.innerHTML = `
+      <div style="display:flex;align-items:flex-end;gap:0;padding:16px 24px 0;flex-wrap:wrap">
+        <div class="ranking-tab tab-under${currentRankingTab === 'under' ? ' active' : ''}" onclick="switchRankingTab('under')">
+          <span class="text-green">▼</span> 折價排行
+          <span class="rt-count">${underCount}</span>
+        </div>
+        <div class="ranking-tab tab-over${currentRankingTab === 'over' ? ' active' : ''}" onclick="switchRankingTab('over')">
+          <span class="text-red">▲</span> 溢價排行
+          <span class="rt-count">${overCount}</span>
+        </div>
+      </div>
+      ${renderParamsPanel(currentMethod)}
+    `;
+  }
+
+  const isUnder = currentRankingTab === 'under';
+  const list = isUnder ? undervalued : overvalued;
+  const tableId = isUnder ? 'under' : 'over';
+  const count = isUnder ? underCount : overCount;
+  const icon = isUnder ? '<span class="text-green">▼</span>' : '<span class="text-red">▲</span>';
+  const label = isUnder ? '折價' : '溢價';
+
+  container.innerHTML = `
+    <div class="ranking-section">
+      <div class="rs-title">${icon} ${label} TOP ${Math.min(limit, count)}${filterLabel} — ${methodName}<span class="text-muted" style="font-size:.75rem;margin-left:auto">共 ${count} 檔</span></div>
+      <div class="ranking-scroll">
+        <table class="ranking-table">
+          <thead><tr>${buildTH(tableId)}</tr></thead>
+          <tbody>${renderRankingRows(list, !isUnder, extraCols, limit)}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function switchRankingTab(tab) {
+  currentRankingTab = tab;
+  renderRankingContent();
+}
+
+function renderRankingRows(list, isOvervalued, extraCols, limit) {
+  const top = list.slice(0, limit || 30);
+  const cols = extraCols || [];
+  return top.map((r, i) => {
+    const rank = i + 1;
+    const target = r._target || r.targetPrice;
+    const prem = r._premium != null ? r._premium : r.premium;
+    const premColor = prem < 0 ? 'text-green' : 'text-red';
+    const premSign = prem > 0 ? '+' : '';
+    const rankClass = rank <= 3 ? 'rt-top3' : '';
+    const medals = ['🥇','🥈','🥉'];
+    const rankDisplay = rank <= 3 ? medals[rank-1] : rank;
+    const extraTds = cols.map(c => `<td style="text-align:${c.align};font-family:'Cascadia Code','Consolas',monospace;font-size:.8rem;color:var(--txt2)">${c.get(r)}</td>`).join('');
+    return `<tr onclick="pickStock('${r.symbol}')">
+      <td class="rt-rank ${rankClass}">${rankDisplay}</td>
+      <td><span class="rt-name">${r.name}</span><span class="rt-sym">${r.symbol.replace('.TW','')}</span></td>
+      <td class="rt-ind">${r.industry}</td>
+      ${extraTds}
+      <td class="rt-price">${NUM_FMT.format(r.currentPrice)}</td>
+      <td class="rt-target">${NUM_FMT.format(target)}</td>
+      <td class="rt-prem ${premColor}">${premSign}${prem.toFixed(1)}%</td>
+    </tr>`;
+  }).join('');
+}
+
+function pickStock(symbol) {
+  currentView = 'stock';
+  loadValuation(symbol);
+}
+
+/* ========================================================================
+   API
+   ======================================================================== */
+async function fetchJSON(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+/* ========================================================================
+   Core Loader
+   ======================================================================== */
+async function loadValuation(symbol) {
+  currentSymbol = symbol;
+  renderedTabs = {};
+  // Use saved assumptions if available (from recalculate), otherwise read from DOM before destroying it
+  const params = _savedAssumptions || getAssumptions();
+  _savedAssumptions = null;
+  // Store current params so renderAssumptionsHTML can restore them after DOM rebuild
+  _lastParams = params;
+
+  const mainEl = document.getElementById('main');
+  mainEl.style.padding = '';
+  mainEl.style.maxWidth = '';
+  mainEl.innerHTML = '<div class="loading">載入估值資料中...</div>';
+
+  try {
+    const url = `/api/valuation/${symbol}?wacc=${params.wacc}&tgr=${params.tgr}&rfr=${params.rfr}`;
+    valuationData = await fetchJSON(url);
+    // Normalize: create stock object from flat API response
+    if (!valuationData.stock) {
+      valuationData.stock = {
+        name: valuationData.name,
+        currentPrice: valuationData.currentPrice,
+        price: valuationData.currentPrice,
+        pe: valuationData.quote?.pe,
+        pb: valuationData.quote?.pb,
+        yield: valuationData.quote?.yield,
+        dividendYield: valuationData.quote?.yield,
+        marketCap: valuationData.quote?.marketCap,
+        roe: Array.isArray(valuationData.financials?.roe) ? valuationData.financials.roe[0] : valuationData.financials?.roe,
+        industry: valuationData.industry,
+      };
+    }
+    renderAll();
+  } catch(e) {
+    mainEl.innerHTML = `<div class="loading" style="color:var(--red)">載入失敗: ${e.message}<br><small style="color:var(--txt2)">請確認後端服務是否啟動</small></div>`;
+  }
+}
+
+/* ========================================================================
+   Assumptions
+   ======================================================================== */
+function getAssumptions() {
+  const waccEl = document.getElementById('inp-wacc');
+  const tgrEl = document.getElementById('inp-tgr');
+  const rfrEl = document.getElementById('inp-rfr');
+  return {
+    wacc: waccEl ? parseFloat(waccEl.value) || 8 : 8,
+    tgr: tgrEl ? parseFloat(tgrEl.value) || 2.5 : 2.5,
+    rfr: rfrEl ? parseFloat(rfrEl.value) || 8 : 8
+  };
+}
+
+function recalculate() {
+  // Save assumption values BEFORE loadValuation destroys the DOM
+  const savedAssumptions = getAssumptions();
+  _savedAssumptions = savedAssumptions;
+  loadValuation(currentSymbol);
+}
+var _savedAssumptions = null;
+var _lastParams = null;
+
+/* ========================================================================
+   Render All
+   ======================================================================== */
+function renderAll() {
+  const d = valuationData;
+  if (!d) return;
+
+  const mainEl = document.getElementById('main');
+  mainEl.innerHTML = '';
+
+  // Assumptions Panel (top)
+  mainEl.innerHTML += renderAssumptionsHTML();
+
+  // Section 1: Overview
+  mainEl.innerHTML += renderOverviewHTML(d);
+
+  // Section 2: Valuation Summary
+  mainEl.innerHTML += renderSummaryHTML(d);
+
+  // Section 3: Chart Tabs
+  mainEl.innerHTML += renderChartTabsHTML();
+
+  // Section 4: Model Details
+  mainEl.innerHTML += renderModelDetailsHTML(d);
+
+  // Init default tab
+  activeTab = 'football';
+  renderedTabs = {};
+  switchTab('football');
+}
+
+/* ========================================================================
+   Section: Assumptions Panel
+   ======================================================================== */
+function renderAssumptionsHTML() {
+  const p = _lastParams || getAssumptions();
+  return `
+  <div class="assumptions-panel mb-24">
+    <div class="ap-group">
+      <label>股權資金成本 / WACC (%)</label>
+      <input type="number" id="inp-wacc" value="${p.wacc}" min="5" max="15" step="0.5">
+    </div>
+    <div class="ap-group">
+      <label>終端成長率 g (%)</label>
+      <input type="number" id="inp-tgr" value="${p.tgr}" min="0" max="5" step="0.5">
+    </div>
+    <div class="ap-group">
+      <label>股權折現率 r (%)</label>
+      <input type="number" id="inp-rfr" value="${p.rfr}" min="5" max="15" step="0.5">
+    </div>
+    <button class="btn btn-primary" onclick="recalculate()">重新計算</button>
+  </div>`;
+}
+
+/* ========================================================================
+   Section 1: Overview
+   ======================================================================== */
+function renderOverviewHTML(d) {
+  const s = d.stock || {};
+  const price = s.currentPrice || s.price || 0;
+  const pe = s.pe || s.PE || '--';
+  const pb = s.pb || s.PB || '--';
+  const yld = s.dividendYield || s.yield || '--';
+  const mktCap = s.marketCap || '--';
+  let roe = s.roe || s.ROE || null;
+  if (!roe && typeof pe === 'number' && pe > 0 && typeof pb === 'number' && pb > 0) {
+    roe = (pb / pe) * 100; // ROE ≈ PB / PE
+  }
+  if (!roe) roe = '--';
+  const industry = s.industry || s.sector || '';
+
+  return `
+  <div class="card overview-card mb-24">
+    <div class="overview-main">
+      <div class="ov-name">
+        ${s.name || currentSymbol}
+        ${industry ? `<span class="badge badge-industry">${industry}</span>` : ''}
+      </div>
+      <div class="ov-code">${currentSymbol}</div>
+      <div class="ov-price text-accent">${fmtPrice(price)}</div>
+    </div>
+    <div class="overview-stats">
+      <div class="ov-stat"><div class="ov-stat-label">PE</div><div class="ov-stat-value">${fmtNum(pe)}</div></div>
+      <div class="ov-stat"><div class="ov-stat-label">PB</div><div class="ov-stat-value">${fmtNum(pb)}</div></div>
+      <div class="ov-stat"><div class="ov-stat-label">殖利率</div><div class="ov-stat-value">${typeof yld === 'number' ? yld.toFixed(2) + '%' : yld}</div></div>
+      <div class="ov-stat"><div class="ov-stat-label">市值</div><div class="ov-stat-value">${fmtMarketCap(mktCap)}</div></div>
+      <div class="ov-stat"><div class="ov-stat-label">ROE</div><div class="ov-stat-value">${typeof roe === 'number' ? roe.toFixed(1) + '%' : roe}</div></div>
+    </div>
+  </div>`;
+}
+
+/* ========================================================================
+   Section 2: Valuation Summary
+   ======================================================================== */
+function renderSummaryHTML(d) {
+  const models = d.models || [];
+  const currentPrice = (d.stock && (d.stock.currentPrice || d.stock.price)) || 0;
+
+  // Compute median of applicable models
+  const applicablePrices = models.filter(m => m.applicable !== false && m.targetPrice > 0).map(m => m.targetPrice).sort((a,b)=>a-b);
+  const median = applicablePrices.length > 0 ? applicablePrices[Math.floor(applicablePrices.length / 2)] : 0;
+  const premium = currentPrice > 0 ? ((median - currentPrice) / currentPrice * 100) : 0;
+  const isUnder = premium > 0;
+
+  // Consensus bar
+  const allPrices = applicablePrices;
+  const minP = allPrices.length ? Math.min(...allPrices, currentPrice) * 0.9 : 0;
+  const maxP = allPrices.length ? Math.max(...allPrices, currentPrice) * 1.1 : 1;
+  const range = maxP - minP || 1;
+  const currentPct = ((currentPrice - minP) / range * 100);
+  const medianPct = ((median - minP) / range * 100);
+
+  let consensusHTML = '';
+  if (applicablePrices.length > 0) {
+    consensusHTML = `
+    <div class="consensus-bar-wrap mb-16">
+      <div class="cb-label">
+        <span>共識估值中位數</span>
+        <span>目標 ${fmtPrice(median)} vs 現價 ${fmtPrice(currentPrice)}</span>
+      </div>
+      <div class="consensus-track">
+        <div class="consensus-fill" style="width:${medianPct}%;background:${isUnder ? 'linear-gradient(90deg,rgba(76,175,80,.3),rgba(76,175,80,.6))' : 'linear-gradient(90deg,rgba(239,83,80,.3),rgba(239,83,80,.6))'}"></div>
+        <div class="consensus-marker${Math.abs(currentPct - medianPct) < 12 ? ' cm-raised' : ''}" style="left:${currentPct}%" data-label="現價 ${fmtPrice(currentPrice)}"></div>
+        <div class="consensus-marker" style="left:${medianPct}%;background:${isUnder ? 'var(--green)' : 'var(--red)'}" data-label="目標 ${fmtPrice(median)}"></div>
+      </div>
+      <div class="cb-values">
+        <span>${fmtPrice(minP)}</span>
+        <span>${fmtPrice(maxP)}</span>
+      </div>
+      <div class="cb-premium ${isUnder ? 'text-green' : 'text-red'}">${isUnder ? '+' : ''}${premium.toFixed(1)}% ${isUnder ? '低估' : '高估'}</div>
+    </div>`;
+  }
+
+  // Model cards
+  let cardsHTML = models.map(m => {
+    const applicable = m.applicable !== false;
+    const tp = m.targetPrice || 0;
+    const prem = currentPrice > 0 ? ((tp - currentPrice) / currentPrice * 100) : 0;
+    const under = prem > 0;
+    const cls = !applicable ? 'na' : under ? 'undervalued' : 'overvalued';
+    const premText = applicable && tp > 0 ? `${under ? '+' : ''}${prem.toFixed(1)}%` : 'N/A';
+    const premCls = !applicable ? 'badge-neutral' : under ? 'badge-green' : 'badge-red';
+    const detail = m.detail || m.description || '';
+
+    const modelId = m.id || m.model || '';
+    const hasInfo = MODEL_INFO[modelId];
+    const infoBtn = hasInfo ? `<button class="vm-info-btn" onclick="event.stopPropagation();showModelInfo('${modelId}')" title="查看公式說明">?</button>` : '';
+
+    return `
+    <div class="val-model-card ${cls}">
+      <div class="vm-name" title="${m.name || m.model || ''}"><span>${m.name || m.model || '模型'}</span>${infoBtn}</div>
+      <div class="vm-price ${!applicable ? 'text-muted' : under ? 'text-green' : 'text-red'}">${applicable && tp > 0 ? fmtPrice(tp) : 'N/A'}</div>
+      <div class="vm-detail" title="${detail}">${detail}</div>
+      <div class="vm-badge"><span class="badge ${premCls}">${premText}</span></div>
+    </div>`;
+  }).join('');
+
+  return `
+  <div class="mb-24">
+    <div class="section-title">📋 估值總覽</div>
+    ${consensusHTML}
+    <div class="val-grid">${cardsHTML}</div>
+  </div>`;
+}
+
+/* ========================================================================
+   Section 3: Chart Tabs
+   ======================================================================== */
+function renderChartTabsHTML() {
+  return `
+  <div class="mb-24">
+    <div class="section-title">📈 圖表分析</div>
+    <div class="tabs" id="chartTabs">
+      <div class="tab active" onclick="switchTab('football')">估值足球場圖</div>
+      <div class="tab" onclick="switchTab('diverging')">折溢價分析</div>
+      <div class="tab" onclick="switchTab('kline')">K線估值圖</div>
+      <div class="tab" onclick="switchTab('river')">估值河流圖</div>
+      <div class="tab" onclick="switchTab('radar')">估值雷達圖</div>
+      <div class="tab" onclick="switchTab('heatmap')">敏感度分析</div>
+    </div>
+    <div class="chart-box">
+      <div id="tab-football" class="tab-content active"><div id="chart-football" class="chart-container"></div></div>
+      <div id="tab-diverging" class="tab-content"><div id="chart-diverging" class="chart-container"></div></div>
+      <div id="tab-kline" class="tab-content">
+        <div class="hm-tabs">
+          <button class="hm-tab active" data-range="6mo" onclick="switchKlineRange('6mo')">6個月</button>
+          <button class="hm-tab" data-range="1y" onclick="switchKlineRange('1y')">1年</button>
+          <button class="hm-tab" data-range="2y" onclick="switchKlineRange('2y')">2年</button>
+          <button class="hm-tab" data-range="5y" onclick="switchKlineRange('5y')">5年</button>
+        </div>
+        <div class="kline-lines-panel" id="klineLines"></div>
+        <div id="chart-kline" class="chart-container" style="height:560px"></div>
+      </div>
+      <div id="tab-river" class="tab-content">
+        <div class="river-tabs">
+          <button class="river-tab active" id="rtab-pe" onclick="switchRiverType('pe')">PE 河流圖</button>
+          <button class="river-tab" id="rtab-pb" onclick="switchRiverType('pb')">PB 河流圖</button>
+        </div>
+        <div id="chart-river" class="chart-container" style="height:520px"></div>
+        <div class="river-legend" id="river-legend"></div>
+      </div>
+      <div id="tab-radar" class="tab-content"><div id="chart-radar" class="chart-container"></div></div>
+      <div id="tab-heatmap" class="tab-content">
+        <div class="hm-tabs">
+          <button class="hm-tab active" data-model="dcf" onclick="switchHeatmapModel('dcf')">DCF 模型</button>
+          <button class="hm-tab" data-model="ddm" onclick="switchHeatmapModel('ddm')">DDM 模型</button>
+        </div>
+        <div id="chart-heatmap" class="chart-container" style="height:520px"></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ========================================================================
+   Section 4: Model Details
+   ======================================================================== */
+function renderModelDetailsHTML(d) {
+  const models = d.models || [];
+  if (models.length === 0) return '';
+  const currentPrice = d.currentPrice || (d.stock && d.stock.currentPrice) || 0;
+
+  const items = models.map((m, i) => {
+    const applicable = m.applicable !== false;
+    const inputs = m.inputs || {};
+    const modelId = m.id || '';
+    const hasModelInfo = modelId && MODEL_INFO[modelId];
+    const modelInfoBtn = hasModelInfo ? `<button class="vm-info-btn" onclick="event.stopPropagation();showModelInfo('${modelId}')" title="查看公式說明" style="margin-left:6px">?</button>` : '';
+
+    // 判斷哪些參數可以編輯
+    const editableKeys = new Set(['合理PE','合理PB','合理PS','合理P/TBV','合理P/NAV','合理PEG','合理PEGY',
+      '合理PCF','合理PFCF','合理EV/EBIT','合理EV/EBITDA','合理EV/Sales',
+      '折現率','WACC','終端成長率','成長率(估)']);
+
+    let inputsHTML = Object.entries(inputs).map(([k,v]) => {
+      const strVal = typeof v === 'number' ? v : ('' + v).replace('%','');
+      const isPercent = ('' + v).includes('%');
+      if (editableKeys.has(k)) {
+        return `<div class="acc-input-item"><span>${k}:</span> <input type="number" step="0.5" value="${strVal}" data-model="${i}" data-key="${k}" data-pct="${isPercent?1:0}">${isPercent ? '%' : ''}</div>`;
+      }
+      return `<div class="acc-input-item"><span>${k}:</span> ${typeof v === 'number' ? fmtNum(v) : v}</div>`;
+    }).join('');
+
+    // 目標價與折溢價
+    const targetHTML = applicable && m.targetPrice > 0
+      ? `<div class="acc-target">目標價 <b>${fmtPrice(m.targetPrice)}</b> <span style="color:${m.premium >= 0 ? 'var(--green)' : 'var(--red)'}">${m.premium >= 0 ? '+' : ''}${m.premium}%</span></div>`
+      : '';
+
+    // 右側簡要：目標價
+    const headerTarget = applicable && m.targetPrice > 0
+      ? `<span style="font-size:.78rem;color:${m.premium >= 0 ? 'var(--green)' : 'var(--red)'};margin-right:8px;font-weight:400">${fmtPrice(m.targetPrice)} (${m.premium >= 0 ? '+' : ''}${m.premium}%)</span>`
+      : '';
+
+    return `
+    <div class="acc-item" data-idx="${i}">
+      <div class="acc-header" onclick="toggleAccordion(this)">
+        <span style="display:flex;align-items:center">${m.name || m.model || '模型 ' + (i+1)} ${!applicable ? '<span class="badge badge-neutral" style="margin-left:6px;font-size:.65rem">N/A</span>' : ''} ${modelInfoBtn}</span>
+        <span style="display:flex;align-items:center">${headerTarget}<span class="acc-arrow">▼</span></span>
+      </div>
+      <div class="acc-body">
+        ${inputsHTML ? `<div class="acc-inputs">${inputsHTML}${applicable ? '<button class="acc-recalc" onclick="recalcModel('+i+')">重算</button>' : ''}</div>` : ''}
+        ${targetHTML}
+      </div>
+    </div>`;
+  }).join('');
+
+  return `
+  <div class="mb-24">
+    <div class="section-title">📑 模型明細</div>
+    <div class="model-grid">${items}</div>
+  </div>`;
+}
+
+function toggleAccordion(header) {
+  const item = header.parentElement;
+  item.classList.toggle('open');
+}
+
+function recalcModel(idx) {
+  if (!valuationData || !valuationData.models) return;
+  const m = valuationData.models[idx];
+  if (!m || !m.inputs) return;
+  const currentPrice = valuationData.currentPrice || (valuationData.stock && valuationData.stock.currentPrice) || 0;
+
+  // 讀取所有可編輯的 input
+  const inputEls = document.querySelectorAll(`input[data-model="${idx}"]`);
+  const newInputs = { ...m.inputs };
+  inputEls.forEach(el => {
+    const key = el.dataset.key;
+    const isPct = el.dataset.pct === '1';
+    let val = parseFloat(el.value);
+    if (isNaN(val)) return;
+    newInputs[key] = isPct ? val + '%' : val;
+  });
+
+  // 根據模型 ID 重新計算目標價
+  let newTarget = 0;
+  const id = m.id;
+  const getNum = k => { const v = newInputs[k]; return typeof v === 'number' ? v : parseFloat(('' + v).replace('%','')); };
+
+  if (id === 'pe') {
+    newTarget = (newInputs.EPS || 0) * getNum('合理PE');
+  } else if (id === 'pb' || id === 'pnav') {
+    newTarget = (newInputs.BVPS || 0) * getNum(id === 'pb' ? '合理PB' : '合理P/NAV');
+  } else if (id === 'ddm') {
+    const div = getNum('股息');
+    const r = getNum('折現率') / 100;
+    newTarget = r > 0 ? div / r : 0;
+  } else if (id === 'graham') {
+    const e = newInputs.EPS || 0;
+    const b = newInputs.BVPS || 0;
+    newTarget = e > 0 && b > 0 ? Math.sqrt(22.5 * e * b) : 0;
+  } else if (id === 'dcf') {
+    const fcfps = getNum('FCF/股(估)') || getNum('fcf0') || 0;
+    const wacc = getNum('WACC') / 100;
+    const tgr = getNum('終端成長率') / 100;
+    if (wacc > tgr && fcfps > 0) {
+      let pv = 0, fcf = fcfps;
+      for (let y = 1; y <= 5; y++) { fcf *= 1.05; pv += fcf / Math.pow(1 + wacc, y); }
+      const tv = fcf * (1 + tgr) / (wacc - tgr);
+      pv += tv / Math.pow(1 + wacc, 5);
+      newTarget = pv;
+    }
+  } else if (id === 'ps') {
+    newTarget = getNum('RPS(估)') * getNum('合理PS');
+  } else if (id === 'pcf') {
+    newTarget = getNum('CFPS(估)') * getNum('合理PCF');
+  } else if (id === 'pfcf') {
+    newTarget = getNum('FCFPS(估)') * getNum('合理PFCF');
+  } else if (id === 'ptbv') {
+    newTarget = getNum('TBVPS(估)') * getNum('合理P/TBV');
+  } else if (id === 'ev_ebit') {
+    newTarget = getNum('EBIT/股(估)') * getNum('合理EV/EBIT') / 1.1;
+  } else if (id === 'ev_ebitda') {
+    newTarget = getNum('EBITDA/股(估)') * getNum('合理EV/EBITDA') / 1.1;
+  } else if (id === 'ev_sales') {
+    newTarget = getNum('RPS(估)') * getNum('合理EV/Sales') / 1.1;
+  } else if (id === 'peg') {
+    const g = getNum('成長率(估)');
+    newTarget = (newInputs.EPS || 0) * getNum('合理PEG') * g;
+  } else if (id === 'pegy') {
+    const g = getNum('成長率(估)');
+    const y = getNum('殖利率');
+    newTarget = (newInputs.EPS || 0) * getNum('合理PEGY') * (g + y);
+  }
+
+  if (newTarget > 0) {
+    newTarget = Math.round(newTarget);
+    const prem = +((currentPrice / newTarget - 1) * 100).toFixed(1);
+    // 更新 model data
+    m.targetPrice = newTarget;
+    m.premium = prem;
+    m.inputs = newInputs;
+    // 更新 DOM：目標價和 header
+    const item = document.querySelector(`.acc-item[data-idx="${idx}"]`);
+    if (item) {
+      const targetEl = item.querySelector('.acc-target');
+      if (targetEl) {
+        targetEl.innerHTML = `目標價 <b>${fmtPrice(newTarget)}</b> <span style="color:${prem >= 0 ? 'var(--green)' : 'var(--red)'}">${prem >= 0 ? '+' : ''}${prem}%</span>`;
+      }
+      const headerSpans = item.querySelector('.acc-header > span:last-child');
+      if (headerSpans) {
+        const arrow = headerSpans.querySelector('.acc-arrow');
+        headerSpans.innerHTML = `<span style="font-size:.78rem;color:${prem >= 0 ? 'var(--green)' : 'var(--red)'};margin-right:8px;font-weight:400">${fmtPrice(newTarget)} (${prem >= 0 ? '+' : ''}${prem}%)</span>` + (arrow ? arrow.outerHTML : '<span class="acc-arrow">▲</span>');
+      }
+    }
+  }
+}
+
+/* ========================================================================
+   Tab Switching
+   ======================================================================== */
+function switchTab(tabName) {
+  activeTab = tabName;
+
+  // Update tab buttons
+  document.querySelectorAll('#chartTabs .tab').forEach(t => t.classList.remove('active'));
+  const tabs = ['football','diverging','kline','river','radar','heatmap'];
+  const idx = tabs.indexOf(tabName);
+  if (idx >= 0) document.querySelectorAll('#chartTabs .tab')[idx]?.classList.add('active');
+
+  // Show/hide content
+  document.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
+  const content = document.getElementById('tab-' + tabName);
+  if (content) content.classList.add('active');
+
+  // Lazy render
+  if (!renderedTabs[tabName]) {
+    renderedTabs[tabName] = true;
+    setTimeout(() => {
+      switch(tabName) {
+        case 'football': renderFootballField(); break;
+        case 'diverging': renderDivergingBar(); break;
+        case 'kline': renderKline(); break;
+        case 'river': renderRiverBand(); break;
+        case 'radar': renderRadar(); break;
+        case 'heatmap': renderHeatmap(); break;
+      }
+    }, 50);
+  } else {
+    // Resize existing chart
+    const chart = chartInstances[tabName];
+    if (chart) chart.resize();
+  }
+}
+
+/* ========================================================================
+   Chart Helper
+   ======================================================================== */
+function initChart(id) {
+  const dom = document.getElementById(id);
+  if (!dom) return null;
+  if (chartInstances[id]) {
+    chartInstances[id].dispose();
+  }
+  const chart = echarts.init(dom, null, { renderer: 'canvas' });
+  chartInstances[id] = chart;
+  return chart;
+}
+
+function baseChartOpt() {
+  return {
+    backgroundColor: 'transparent',
+    textStyle: { color: '#8899aa', fontFamily: "'Segoe UI', -apple-system, sans-serif" },
+    animation: true,
+    animationDuration: 600
+  };
+}
+
+/* ========================================================================
+   Chart 1: Football Field
+   ======================================================================== */
+function renderFootballField() {
+  const chart = initChart('chart-football');
+  if (!chart || !valuationData) return;
+  chartInstances['football'] = chart;
+
+  const models = valuationData.models || [];
+  const currentPrice = (valuationData.stock && (valuationData.stock.currentPrice || valuationData.stock.price)) || 0;
+
+  const applicable = models.filter(m => m.applicable !== false && m.range);
+  const na = models.filter(m => m.applicable === false || !m.range);
+  const allModels = [...applicable, ...na];
+
+  const names = allModels.map(m => m.name || m.model || '');
+  const data = allModels.map(m => {
+    if (m.applicable === false || !m.range) return [0, 0, 0];
+    return [m.range.low || 0, m.range.mid || m.targetPrice || 0, m.range.high || 0];
+  });
+
+  // Calculate axis range
+  const allVals = data.flat().filter(v => v > 0);
+  allVals.push(currentPrice);
+  const minVal = Math.min(...allVals) * 0.85;
+  const maxVal = Math.max(...allVals) * 1.15;
+
+  const opt = {
+    ...baseChartOpt(),
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      formatter: function(params) {
+        const idx = params[0]?.dataIndex;
+        if (idx === undefined) return '';
+        const m = allModels[idx];
+        if (!m || m.applicable === false || !m.range) return `${m?.name || ''}: N/A`;
+        return `<b>${m.name || ''}</b><br>低: ${fmtPrice(m.range.low)}<br>中: ${fmtPrice(m.range.mid || m.targetPrice)}<br>高: ${fmtPrice(m.range.high)}`;
+      }
+    },
+    grid: { left: 140, right: 40, top: 30, bottom: 40 },
+    xAxis: {
+      type: 'value',
+      min: minVal,
+      max: maxVal,
+      axisLabel: { color: '#8899aa', formatter: v => fmtPrice(v) },
+      splitLine: { lineStyle: { color: 'rgba(255,255,255,0.04)' } }
+    },
+    yAxis: {
+      type: 'category',
+      data: names,
+      inverse: true,
+      axisLabel: {
+        color: function(value, index) {
+          const m = allModels[index];
+          return (m && m.applicable === false) ? '#555' : '#8899aa';
+        },
+        fontSize: 11,
+        width: 120,
+        overflow: 'truncate'
+      },
+      axisLine: { show: false },
+      axisTick: { show: false }
+    },
+    series: [
+      // Low placeholder (invisible)
+      {
+        name: 'low-placeholder',
+        type: 'bar',
+        stack: 'range',
+        data: data.map(d => d[0]),
+        barWidth: 16,
+        itemStyle: { color: 'transparent' },
+        emphasis: { itemStyle: { color: 'transparent' } }
+      },
+      // Range bar (low to high)
+      {
+        name: 'range',
+        type: 'bar',
+        stack: 'range',
+        data: data.map((d, i) => {
+          const m = allModels[i];
+          if (m.applicable === false || !m.range) return { value: 0, itemStyle: { color: '#333' } };
+          return {
+            value: d[2] - d[0],
+            itemStyle: {
+              color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                { offset: 0, color: 'rgba(79,195,247,0.3)' },
+                { offset: 1, color: 'rgba(79,195,247,0.7)' }
+              ]),
+              borderRadius: [3, 3, 3, 3]
+            }
+          };
+        }),
+        barWidth: 16
+      },
+      // Mid markers
+      {
+        name: 'mid',
+        type: 'scatter',
+        data: data.map((d, i) => {
+          const m = allModels[i];
+          if (m.applicable === false || !m.range) return null;
+          return [d[1], i];
+        }).filter(Boolean),
+        symbolSize: 8,
+        itemStyle: { color: '#fff', borderColor: 'var(--accent)', borderWidth: 2 },
+        z: 10
+      },
+      // Current price line
+      {
+        name: '現價',
+        type: 'line',
+        markLine: {
+          silent: true,
+          symbol: 'none',
+          lineStyle: { color: '#fff', width: 2, type: 'dashed' },
+          data: [{ xAxis: currentPrice }],
+          label: {
+            formatter: `現價 ${fmtPrice(currentPrice)}`,
+            color: '#fff',
+            fontSize: 11
+          }
+        },
+        data: []
+      }
+    ]
+  };
+
+  chart.setOption(opt);
+}
+
+/* ========================================================================
+   Chart 2: Diverging Bar
+   ======================================================================== */
+function renderDivergingBar() {
+  const chart = initChart('chart-diverging');
+  if (!chart || !valuationData) return;
+  chartInstances['diverging'] = chart;
+
+  const models = valuationData.models || [];
+  const currentPrice = (valuationData.stock && (valuationData.stock.currentPrice || valuationData.stock.price)) || 0;
+
+  const items = models
+    .filter(m => m.applicable !== false && m.targetPrice > 0)
+    .map(m => ({
+      name: m.name || m.model || '',
+      prem: currentPrice > 0 ? ((m.targetPrice - currentPrice) / currentPrice * 100) : 0
+    }))
+    .sort((a, b) => b.prem - a.prem);
+
+  const opt = {
+    ...baseChartOpt(),
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      formatter: params => {
+        const p = params[0];
+        return `<b>${p.name}</b><br>${p.value > 0 ? '+' : ''}${p.value.toFixed(1)}%`;
+      }
+    },
+    grid: { left: 140, right: 60, top: 20, bottom: 40 },
+    xAxis: {
+      type: 'value',
+      axisLabel: { color: '#8899aa', formatter: v => v + '%' },
+      splitLine: { lineStyle: { color: 'rgba(255,255,255,0.04)' } }
+    },
+    yAxis: {
+      type: 'category',
+      data: items.map(i => i.name),
+      inverse: true,
+      axisLabel: { color: '#8899aa', fontSize: 11, width: 120, overflow: 'truncate' },
+      axisLine: { show: false },
+      axisTick: { show: false }
+    },
+    series: [{
+      type: 'bar',
+      data: items.map(i => ({
+        value: +i.prem.toFixed(1),
+        itemStyle: {
+          color: i.prem > 0
+            ? new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                { offset: 0, color: 'rgba(76,175,80,0.4)' },
+                { offset: 1, color: 'rgba(76,175,80,0.9)' }
+              ])
+            : new echarts.graphic.LinearGradient(1, 0, 0, 0, [
+                { offset: 0, color: 'rgba(239,83,80,0.4)' },
+                { offset: 1, color: 'rgba(239,83,80,0.9)' }
+              ]),
+          borderRadius: i.prem > 0 ? [0, 4, 4, 0] : [4, 0, 0, 4]
+        }
+      })),
+      barWidth: 18,
+      label: {
+        show: true,
+        position: 'right',
+        formatter: p => (p.value > 0 ? '+' : '') + p.value + '%',
+        color: '#8899aa',
+        fontSize: 11
+      }
+    }]
+  };
+
+  chart.setOption(opt);
+}
+
+/* ========================================================================
+   Chart 3: River/Band (PE/PB CMoney-style 5-band)
+   ======================================================================== */
+const RIVER_BAND_COLORS = [
+  { name: '低估', color: '#0d47a1' },
+  { name: '偏低', color: '#1e88e5' },
+  { name: '合理', color: '#fdd835' },
+  { name: '偏高', color: '#fb8c00' },
+  { name: '高估', color: '#d32f2f' },
+];
+
+function switchRiverType(type) {
+  currentRiverType = type;
+  document.querySelectorAll('.river-tab').forEach(b => b.classList.remove('active'));
+  const btn = document.getElementById('rtab-' + type);
+  if (btn) btn.classList.add('active');
+  // Force re-render
+  renderRiverBand();
+}
+
+function renderRiverLegend(type, currentVal, bands) {
+  const el = document.getElementById('river-legend');
+  if (!el) return;
+  const label = type === 'pe' ? 'PE' : 'PB';
+
+  // Determine current zone
+  let zone = '合理', zoneColor = '#fdd835';
+  if (currentVal != null && bands) {
+    if (currentVal <= bands.minus2sd) { zone = '低估'; zoneColor = '#0d47a1'; }
+    else if (currentVal <= bands.minus1sd) { zone = '偏低'; zoneColor = '#1e88e5'; }
+    else if (currentVal <= bands.plus1sd) { zone = '合理'; zoneColor = '#fdd835'; }
+    else if (currentVal <= bands.plus2sd) { zone = '偏高'; zoneColor = '#fb8c00'; }
+    else { zone = '高估'; zoneColor = '#d32f2f'; }
+  }
+
+  const swatches = RIVER_BAND_COLORS.map(b =>
+    `<div class="river-legend-item"><span class="rl-swatch" style="background:${b.color}"></span>${b.name}</div>`
+  ).join('');
+
+  const currentInfo = currentVal != null
+    ? `<span style="margin-left:16px;font-size:.85rem;color:var(--txt)">目前 ${label}: <b>${currentVal.toFixed(2)}</b></span><span class="river-zone-badge" style="background:${zoneColor};color:${zoneColor==='#fdd835'?'#333':'#fff'}">${zone}</span>`
+    : '';
+
+  el.innerHTML = swatches + currentInfo;
+}
+
+async function renderRiverBand() {
+  const chart = initChart('chart-river');
+  if (!chart) return;
+  chartInstances['river'] = chart;
+  const type = currentRiverType; // 'pe' or 'pb'
+
+  chart.showLoading({ text: '載入歷史資料...', color: '#4fc3f7', textColor: '#8899aa', maskColor: 'rgba(10,14,23,0.8)' });
+
+  let history = peHistoryCache[currentSymbol];
+  if (!history) {
+    try {
+      history = await fetchJSON(`/api/pe-history/${currentSymbol}`);
+      peHistoryCache[currentSymbol] = history;
+    } catch(e) {
+      chart.hideLoading();
+      chart.setOption({
+        ...baseChartOpt(),
+        title: { text: '無法載入歷史資料', left: 'center', top: 'center', textStyle: { color: '#8899aa', fontSize: 14 } }
+      });
+      renderRiverLegend(type, null, null);
+      return;
+    }
+  }
+
+  chart.hideLoading();
+
+  // Extract the right history object based on type
+  const histKey = type === 'pb' ? 'pbHistory' : 'peHistory';
+  const histObj = history[histKey] || history;
+  const data = Array.isArray(histObj) ? histObj : (histObj.data || []);
+  const bands = histObj.bands || null;
+
+  if (data.length === 0) {
+    chart.setOption({
+      ...baseChartOpt(),
+      title: { text: `無${type.toUpperCase()}歷史資料`, left: 'center', top: 'center', textStyle: { color: '#8899aa', fontSize: 14 } }
+    });
+    renderRiverLegend(type, null, null);
+    return;
+  }
+
+  const label = type === 'pe' ? 'PE' : 'PB';
+  const dates = data.map(d => d.date);
+  const prices = data.map(d => d.price);
+  const ratios = data.map(d => d[type]); // pe or pb values
+  const currentRatio = ratios[ratios.length - 1];
+
+  // Use bands from server (mean ± 1sd, ± 2sd)
+  // Compute 5 band lines: -2sd, -1sd, mean, +1sd, +2sd
+  const bandLevels = bands
+    ? [bands.minus2sd, bands.minus1sd, bands.mean, bands.plus1sd, bands.plus2sd]
+    : (() => {
+        const vals = ratios.filter(v => v > 0);
+        const m = vals.reduce((a,b) => a+b, 0) / vals.length;
+        const sd = Math.sqrt(vals.reduce((a,b) => a + (b-m)**2, 0) / vals.length);
+        return [m - 2*sd, m - sd, m, m + sd, m + 2*sd].map(v => +v.toFixed(2));
+      })();
+
+  // Compute base values (EPS for PE, BVPS for PB), then smooth with moving average
+  const rawBase = data.map(d => {
+    const r = d[type];
+    return (!r || r <= 0) ? null : d.price / r;
+  });
+  // Smooth with 6-month moving average for clean band lines
+  const smoothWindow = 6;
+  const smoothBase = rawBase.map((val, idx) => {
+    if (val == null) return null;
+    let sum = 0, cnt = 0;
+    for (let k = Math.max(0, idx - smoothWindow + 1); k <= idx; k++) {
+      if (rawBase[k] != null) { sum += rawBase[k]; cnt++; }
+    }
+    return cnt > 0 ? sum / cnt : val;
+  });
+
+  // For each data point, compute band prices from smoothed base
+  const bandPriceSeries = bandLevels.map(level => {
+    return smoothBase.map(base => {
+      if (base == null) return null;
+      return +(base * level).toFixed(2);
+    });
+  });
+
+  // Build 5 stacked area bands (bottom to top): band0-1, band1-2, band2-3, band3-4, band4-top
+  // We use stacked area: each band is the difference between adjacent levels
+  // ECharts stacked area: first series = bottom line, subsequent series = incremental values
+  const bandNames = ['低估', '偏低', '合理', '偏高', '高估'];
+  const bandColors = ['#0d47a1', '#1e88e5', '#fdd835', '#fb8c00', '#d32f2f'];
+
+  // Series: 5 stacked areas
+  // Bottom line (series 0) = band level 0 prices (actual values)
+  // Series 1..4 = difference from previous band level
+  const areaSeries = [];
+
+  // Base series (bottom)
+  areaSeries.push({
+    name: '_base',
+    type: 'line',
+    data: bandPriceSeries[0],
+    stack: 'band',
+    symbol: 'none',
+    lineStyle: { width: 0 },
+    areaStyle: { color: 'transparent', opacity: 0 },
+    z: 1,
+    silent: true,
+    tooltip: { show: false },
+  });
+
+  for (let i = 0; i < 5; i++) {
+    let seriesData;
+    if (i < 4) {
+      // Bands 0-3: difference between adjacent band levels
+      seriesData = bandPriceSeries[i + 1].map((top, j) => {
+        const bot = bandPriceSeries[i][j];
+        if (top == null || bot == null) return null;
+        return +Math.max(0, top - bot).toFixed(2);
+      });
+    } else {
+      // Band 4 (高估): extend above +2sd by the same height as the 偏高 band
+      seriesData = bandPriceSeries[4].map((v, j) => {
+        const prev = bandPriceSeries[3][j];
+        if (v == null || prev == null) return null;
+        return +Math.max(0, (v - prev) * 1.2).toFixed(2);
+      });
+    }
+
+    areaSeries.push({
+      name: bandNames[i],
+      type: 'line',
+      data: seriesData,
+      stack: 'band',
+      symbol: 'none',
+      lineStyle: { width: 0 },
+      areaStyle: { color: bandColors[i], opacity: 0.85 },
+      itemStyle: { color: bandColors[i] },
+      z: 1,
+      silent: true,
+    });
+  }
+
+  // Price line on top
+  areaSeries.push({
+    name: '股價',
+    type: 'line',
+    data: prices,
+    symbol: 'none',
+    lineStyle: { color: '#ffffff', width: 2.5, shadowColor: 'rgba(255,255,255,0.4)', shadowBlur: 6 },
+    itemStyle: { color: '#ffffff' },
+    z: 10,
+  });
+
+  // Right-side band labels (markPoints at last data point)
+  const lastIdx = dates.length - 1;
+  const bandLabelSeries = {
+    name: '_labels',
+    type: 'line',
+    data: [],
+    symbol: 'none',
+    lineStyle: { width: 0 },
+    z: 12,
+    markPoint: {
+      symbol: 'roundRect',
+      symbolSize: [50, 18],
+      data: bandLevels.map((level, i) => {
+        const price = bandPriceSeries[i][lastIdx];
+        if (price == null) return null;
+        return {
+          coord: [dates[lastIdx], price],
+          value: `${label} ${level}`,
+          itemStyle: { color: bandColors[Math.min(i, 4)], borderColor: 'rgba(255,255,255,0.3)', borderWidth: 1 },
+          label: { color: '#fff', fontSize: 9, fontWeight: 600, formatter: p => p.value },
+        };
+      }).filter(Boolean),
+    },
+  };
+  areaSeries.push(bandLabelSeries);
+
+  const allPrices = bandPriceSeries.flat().filter(v => v != null);
+  const yMin = Math.floor(Math.min(...allPrices, ...prices) * 0.9);
+  const yMax = Math.ceil(Math.max(...allPrices, ...prices) * 1.15);
+
+  const opt = {
+    ...baseChartOpt(),
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: 'rgba(15,25,35,0.95)',
+      borderColor: 'rgba(255,255,255,0.1)',
+      textStyle: { color: '#e0e6ed', fontSize: 12 },
+      formatter: function(params) {
+        const date = params[0]?.axisValue || '';
+        let html = `<div style="font-weight:600;margin-bottom:6px">${date}</div>`;
+        // Find price
+        const priceSeries = params.find(p => p.seriesName === '股價');
+        if (priceSeries) {
+          html += `<div style="color:#fff;font-size:13px">股價: <b>${fmtPrice(priceSeries.value)}</b></div>`;
+        }
+        // Find the ratio at this point
+        const idx = params[0]?.dataIndex;
+        if (idx != null && ratios[idx]) {
+          html += `<div style="color:var(--accent);font-size:12px">${label}: ${ratios[idx].toFixed(2)}</div>`;
+        }
+        return html;
+      }
+    },
+    legend: { show: false },
+    grid: { left: 60, right: 90, top: 20, bottom: 36 },
+    xAxis: {
+      type: 'category',
+      data: dates,
+      axisLabel: { color: '#8899aa', fontSize: 10 },
+      axisLine: { lineStyle: { color: 'rgba(255,255,255,0.06)' } },
+      axisTick: { show: false },
+      boundaryGap: false
+    },
+    yAxis: {
+      type: 'value',
+      min: yMin > 0 ? yMin : 0,
+      max: yMax,
+      axisLabel: { color: '#8899aa', formatter: v => fmtPrice(v) },
+      splitLine: { lineStyle: { color: 'rgba(255,255,255,0.04)' } },
+      axisLine: { show: false },
+    },
+    series: areaSeries,
+  };
+
+  chart.setOption(opt, true);
+
+  // Update legend
+  renderRiverLegend(type, currentRatio, bands ? { minus2sd: bandLevels[0], minus1sd: bandLevels[1], mean: bandLevels[2], plus1sd: bandLevels[3], plus2sd: bandLevels[4] } : null);
+}
+
+/* ========================================================================
+   Chart 4: Radar
+   ======================================================================== */
+function renderRadar() {
+  const chart = initChart('chart-radar');
+  if (!chart || !valuationData) return;
+  chartInstances['radar'] = chart;
+
+  const scores = valuationData.radarScores || valuationData.scores || {};
+  const s = valuationData.stock || {};
+  const consensus = valuationData.consensus || {};
+  // 取得實際指標值供 tooltip 顯示
+  const actualValues = {
+    value: consensus.premium != null ? (consensus.premium > 0 ? '+' : '') + consensus.premium + '%' : '--',
+    growth: '--',
+    income: s.yield != null || s.dividendYield != null ? (s.yield || s.dividendYield).toFixed(2) + '%' : '--',
+    quality: s.roe != null ? (typeof s.roe === 'number' ? s.roe.toFixed(1) + '%' : s.roe) : '--',
+    safety: '--',
+    momentum: '--',
+  };
+  // 嘗試從 financials 取更多值
+  const fin = valuationData.financials || {};
+  if (fin.roe != null) actualValues.quality = (Array.isArray(fin.roe) ? fin.roe[0] : fin.roe).toFixed(1) + '%';
+
+  const axes = [
+    { key: 'value', name: '價值', sub: 'PE折溢價' },
+    { key: 'growth', name: '成長', sub: 'EPS CAGR' },
+    { key: 'income', name: '收益', sub: '殖利率' },
+    { key: 'quality', name: '品質', sub: 'ROE' },
+    { key: 'safety', name: '安全', sub: '負債比' },
+    { key: 'momentum', name: '動能', sub: '營收成長' }
+  ];
+
+  const values = axes.map(a => {
+    const v = scores[a.key];
+    return typeof v === 'number' ? Math.max(0, Math.min(100, v)) : 50;
+  });
+
+  const opt = {
+    ...baseChartOpt(),
+    tooltip: {
+      formatter: function(params) {
+        if (!params.data) return '';
+        const vals = params.data.value;
+        let html = `<b>${params.name}</b>`;
+        axes.forEach((a, i) => {
+          const actual = actualValues[a.key];
+          const scoreVal = vals[i].toFixed(1);
+          html += `<br><span style="color:#4fc3f7">●</span> ${a.name}(${a.sub})：<b>${scoreVal}</b> 分`;
+          if (actual !== '--') html += ` <span style="color:#8899aa;font-size:11px">（${actual}）</span>`;
+        });
+        return html;
+      }
+    },
+    radar: {
+      indicator: axes.map(a => ({ name: `${a.name}(${a.sub})`, max: 100 })),
+      shape: 'polygon',
+      radius: '65%',
+      axisName: { color: '#8899aa', fontSize: 11 },
+      splitArea: {
+        areaStyle: { color: ['rgba(79,195,247,0.02)', 'rgba(79,195,247,0.04)', 'rgba(79,195,247,0.06)', 'rgba(79,195,247,0.08)', 'rgba(79,195,247,0.1)'] }
+      },
+      axisLine: { lineStyle: { color: 'rgba(255,255,255,0.08)' } },
+      splitLine: { lineStyle: { color: 'rgba(255,255,255,0.06)' } }
+    },
+    series: [{
+      type: 'radar',
+      data: [{
+        value: values,
+        name: currentSymbol,
+        areaStyle: {
+          color: new echarts.graphic.RadialGradient(0.5, 0.5, 1, [
+            { offset: 0, color: 'rgba(79,195,247,0.3)' },
+            { offset: 1, color: 'rgba(79,195,247,0.05)' }
+          ])
+        },
+        lineStyle: { color: '#4fc3f7', width: 2 },
+        itemStyle: { color: '#4fc3f7' }
+      }]
+    }]
+  };
+
+  chart.setOption(opt);
+}
+
+/* ========================================================================
+   Chart 5: K-Line with Valuation Lines
+   ======================================================================== */
+let klineRange = '1y';
+let klineCache = {};
+let klineOhlcData = null;   // 快取目前的 OHLC 資料
+let klineValidDates = null;
+let klineVolumes = null;
+let klineModelLines = [];   // 所有可用的估值線定義
+let klineEnabled = {};      // 每條線的啟用狀態 { modelId: true/false }
+
+function switchKlineRange(range) {
+  klineRange = range;
+  document.querySelectorAll('#tab-kline .hm-tab').forEach(t => t.classList.toggle('active', t.dataset.range === range));
+  renderedTabs['kline'] = false;
+  renderKline();
+}
+
+function toggleKlineLine(el, modelId) {
+  klineEnabled[modelId] = el.checked;
+  drawKlineChart();
+}
+
+function buildKlineCheckboxes() {
+  const panel = document.getElementById('klineLines');
+  if (!panel) return;
+  panel.innerHTML = klineModelLines.map(ml => {
+    const checked = klineEnabled[ml.id] ? 'checked' : '';
+    return `<label style="color:${ml.color}">` +
+      `<input type="checkbox" ${checked} onchange="toggleKlineLine(this,'${ml.id}')">` +
+      `<span class="kl-chk">✓</span>` +
+      `<span>${ml.shortName}</span><span class="kl-price">${fmtPrice(ml.target)}</span></label>`;
+  }).join('');
+}
+
+function drawKlineChart() {
+  let chart = chartInstances['kline'] || chartInstances['chart-kline'];
+  if (!chart) {
+    chart = initChart('chart-kline');
+    if (chart) chartInstances['kline'] = chart;
+  }
+  if (!chart || !klineOhlcData) return;
+
+  const currentPrice = (valuationData?.stock?.currentPrice || valuationData?.stock?.price) || 0;
+  const ohlc = klineOhlcData;
+
+  // 計算 Y 軸範圍（K線 + 啟用的估值線）
+  const allLows = ohlc.map(d => d[2]);
+  const allHighs = ohlc.map(d => d[3]);
+  let yMin = Math.min(...allLows);
+  let yMax = Math.max(...allHighs);
+
+  // 根據勾選狀態構建 markLines
+  const markLines = [];
+  for (const ml of klineModelLines) {
+    if (!klineEnabled[ml.id]) continue;
+    // 擴展 Y 軸以包含估值線
+    yMin = Math.min(yMin, ml.target);
+    yMax = Math.max(yMax, ml.target);
+    markLines.push({
+      yAxis: ml.target,
+      name: ml.shortName,
+      label: {
+        formatter: `${ml.shortName} ${fmtPrice(ml.target)}`,
+        position: ml.labelPos,
+        color: ml.color,
+        fontSize: 11, fontWeight: 'bold',
+        backgroundColor: ml.id === 'consensus' ? 'rgba(76,175,80,0.8)' : 'rgba(10,14,23,0.7)',
+        padding: ml.id === 'consensus' ? [3, 8] : [2, 6],
+        borderRadius: ml.id === 'consensus' ? 4 : 3,
+      },
+      lineStyle: {
+        color: ml.color,
+        type: ml.id === 'consensus' ? 'solid' : (ml.target > currentPrice ? 'solid' : 'dashed'),
+        width: ml.id === 'consensus' ? 2.5 : 1.5,
+        opacity: ml.id === 'consensus' ? 1 : 0.8,
+      },
+    });
+  }
+
+  const validDates = klineValidDates;
+  const volumes = klineVolumes;
+
+  const opt = {
+    ...baseChartOpt(),
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'cross', crossStyle: { color: '#4fc3f7' } },
+      backgroundColor: 'rgba(10,14,23,0.95)',
+      borderColor: 'rgba(79,195,247,0.3)',
+      textStyle: { color: '#e0e6ed', fontSize: 12 },
+      formatter: function(params) {
+        if (!params || !params.length) return '';
+        const p = params.find(x => x.seriesType === 'candlestick');
+        if (!p) return '';
+        const [open, close, low, high] = p.data;
+        const change = ((close - open) / open * 100).toFixed(2);
+        const changeColor = close >= open ? '#4caf50' : '#ef5350';
+        let html = `<b>${p.axisValue}</b><br>`;
+        html += `開盤: ${fmtPrice(open)}<br>`;
+        html += `收盤: <b>${fmtPrice(close)}</b><br>`;
+        html += `最高: ${fmtPrice(high)}<br>`;
+        html += `最低: ${fmtPrice(low)}<br>`;
+        html += `<span style="color:${changeColor}">漲跌: ${change >= 0 ? '+' : ''}${change}%</span>`;
+        const vp = params.find(x => x.seriesName === '成交量');
+        if (vp && vp.data) html += `<br>成交量: ${(vp.data / 1000).toFixed(0)}張`;
+        return html;
+      }
+    },
+    axisPointer: { link: [{ xAxisIndex: [0, 1] }] },
+    grid: [
+      { left: 60, right: 20, top: 20, bottom: '32%' },
+      { left: 60, right: 20, top: '75%', bottom: 40 }
+    ],
+    xAxis: [
+      {
+        type: 'category', data: validDates,
+        boundaryGap: true,
+        axisLine: { lineStyle: { color: '#2a3a4a' } },
+        axisLabel: { color: '#8899aa', fontSize: 10 },
+        min: 'dataMin', max: 'dataMax',
+        gridIndex: 0,
+      },
+      {
+        type: 'category', data: validDates,
+        boundaryGap: true, gridIndex: 1,
+        axisLine: { lineStyle: { color: '#2a3a4a' } },
+        axisLabel: { show: false },
+        axisTick: { show: false },
+        min: 'dataMin', max: 'dataMax',
+      }
+    ],
+    yAxis: [
+      {
+        gridIndex: 0,
+        min: Math.floor(yMin * 0.95),
+        max: Math.ceil(yMax * 1.05),
+        splitLine: { lineStyle: { color: 'rgba(255,255,255,0.05)' } },
+        axisLabel: { color: '#8899aa', fontSize: 10 },
+        axisLine: { lineStyle: { color: '#2a3a4a' } },
+      },
+      {
+        scale: true, gridIndex: 1,
+        splitNumber: 2,
+        splitLine: { show: false },
+        axisLabel: { color: '#8899aa', fontSize: 9, formatter: v => (v/1000).toFixed(0) + 'K' },
+        axisLine: { lineStyle: { color: '#2a3a4a' } },
+      }
+    ],
+    dataZoom: [
+      { type: 'inside', xAxisIndex: [0, 1], start: 0, end: 100 },
+      { type: 'slider', xAxisIndex: [0, 1], bottom: 8, height: 20,
+        borderColor: '#2a3a4a', fillerColor: 'rgba(79,195,247,0.15)',
+        handleStyle: { color: '#4fc3f7' },
+        textStyle: { color: '#8899aa', fontSize: 10 },
+      }
+    ],
+    series: [
+      {
+        name: 'K線',
+        type: 'candlestick',
+        data: ohlc,
+        xAxisIndex: 0, yAxisIndex: 0,
+        itemStyle: {
+          color: '#ef5350',        // 下跌實體（紅）
+          color0: '#26a69a',       // 上漲實體（綠）
+          borderColor: '#ef5350',
+          borderColor0: '#26a69a',
+        },
+        markLine: {
+          symbol: 'none',
+          data: markLines,
+          animationDuration: 300,
+        }
+      },
+      {
+        name: '成交量',
+        type: 'bar',
+        data: volumes,
+        xAxisIndex: 1, yAxisIndex: 1,
+        itemStyle: {
+          color: function(params) {
+            const idx = params.dataIndex;
+            if (idx < ohlc.length) {
+              return ohlc[idx][1] >= ohlc[idx][0] ? 'rgba(38,166,154,0.5)' : 'rgba(239,83,80,0.5)';
+            }
+            return 'rgba(79,195,247,0.3)';
+          }
+        },
+        barMaxWidth: 8,
+      }
+    ]
+  };
+
+  chart.setOption(opt, true);
+}
+
+async function renderKline() {
+  const chart = initChart('chart-kline');
+  if (!chart || !valuationData) return;
+  chartInstances['kline'] = chart;
+
+  const symbol = valuationData.stock?.symbol || valuationData.symbol || '';
+  if (!symbol) return;
+
+  chart.showLoading({ text: '載入K線資料...', color: '#4fc3f7', textColor: '#8899aa', maskColor: 'rgba(10,14,23,0.8)' });
+
+  const cacheKey = `${symbol}_${klineRange}`;
+  let kdata = klineCache[cacheKey];
+  if (!kdata) {
+    try {
+      const interval = (klineRange === '5y' || klineRange === '2y') ? '1wk' : '1d';
+      const resp = await fetch(`/api/kline/${encodeURIComponent(symbol)}?range=${klineRange}&interval=${interval}`);
+      kdata = await resp.json();
+      if (kdata.status === 'ok') klineCache[cacheKey] = kdata;
+    } catch (e) {
+      chart.hideLoading();
+      chart.setOption({ ...baseChartOpt(), title: { text: '無法載入K線資料', left: 'center', top: 'center', textStyle: { color: '#ef5350', fontSize: 14 } } });
+      return;
+    }
+  }
+  chart.hideLoading();
+
+  if (kdata.status !== 'ok' || !kdata.timestamps || kdata.timestamps.length === 0) {
+    chart.setOption({ ...baseChartOpt(), title: { text: '無K線資料', left: 'center', top: 'center', textStyle: { color: '#8899aa', fontSize: 14 } } });
+    return;
+  }
+
+  // 解析 OHLC
+  const ohlc = [], vols = [], vDates = [];
+  for (let i = 0; i < kdata.timestamps.length; i++) {
+    const o = kdata.open[i], h = kdata.high[i], l = kdata.low[i], c = kdata.close[i];
+    if (o == null || c == null) continue;
+    const d = new Date(kdata.timestamps[i] * 1000);
+    vDates.push(`${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`);
+    ohlc.push([+o.toFixed(2), +c.toFixed(2), +(l||o).toFixed(2), +(h||o).toFixed(2)]);
+    vols.push(kdata.volume[i] || 0);
+  }
+  klineOhlcData = ohlc;
+  klineValidDates = vDates;
+  klineVolumes = vols;
+
+  // 建立可用估值線清單
+  const models = valuationData.models || [];
+  const currentPrice = (valuationData.stock?.currentPrice || valuationData.stock?.price) || 0;
+  const allCloses = ohlc.map(d => d[1]);
+  const pMin = Math.min(...allCloses) * 0.6;
+  const pMax = Math.max(...allCloses) * 1.6;
+
+  const lineColors = [
+    '#4fc3f7', '#ff9800', '#e91e63', '#9c27b0', '#00bcd4',
+    '#fdd835', '#8bc34a', '#ff5722', '#607d8b', '#3f51b5',
+    '#009688', '#cddc39', '#f44336', '#795548', '#e040fb'
+  ];
+
+  klineModelLines = [];
+  let ci = 0;
+
+  // 共識中位數（排最前面，預設勾選）
+  const applicable = models.filter(m => m.applicable !== false && m.targetPrice > 0);
+  const medianPrices = applicable.map(m => m.targetPrice).sort((a,b) => a-b);
+  if (medianPrices.length > 0) {
+    const median = medianPrices[Math.floor(medianPrices.length / 2)];
+    klineModelLines.push({
+      id: 'consensus', shortName: '共識中位數', target: median,
+      color: '#4caf50', labelPos: 'insideStartTop',
+    });
+  }
+
+  for (const m of applicable) {
+    const tp = m.targetPrice;
+    if (tp < pMin || tp > pMax) continue;
+    const shortName = (m.name || m.id).replace(/\s*\(.*?\)\s*/g, '').replace('股價','').replace('比法','').replace('模型','');
+    klineModelLines.push({
+      id: m.id, shortName, target: tp,
+      color: lineColors[ci % lineColors.length],
+      labelPos: ci % 2 === 0 ? 'insideEndTop' : 'insideEndBottom',
+    });
+    ci++;
+  }
+
+  // 初始化勾選狀態：只預設勾選 consensus + DDM + DCF + PE + PB
+  const defaultOn = new Set(['consensus', 'ddm', 'dcf', 'pe', 'pb']);
+  for (const ml of klineModelLines) {
+    if (klineEnabled[ml.id] === undefined) {
+      klineEnabled[ml.id] = defaultOn.has(ml.id);
+    }
+  }
+
+  buildKlineCheckboxes();
+  drawKlineChart();
+}
+
+/* ========================================================================
+   Chart 6: Sensitivity Heatmap
+   ======================================================================== */
+// 敏感度熱力圖目前模型 ('dcf' or 'ddm')
+let heatmapModel = 'dcf';
+
+function switchHeatmapModel(model) {
+  heatmapModel = model;
+  document.querySelectorAll('.hm-tab').forEach(t => t.classList.toggle('active', t.dataset.model === model));
+  renderedTabs['heatmap'] = false;
+  renderHeatmap();
+}
+
+function renderHeatmap() {
+  const chart = initChart('chart-heatmap');
+  if (!chart || !valuationData) return;
+  chartInstances['heatmap'] = chart;
+
+  const currentPrice = (valuationData.stock && (valuationData.stock.currentPrice || valuationData.stock.price)) || 0;
+
+  // X 軸 = 預期成長率 (g), Y 軸 = 折現率 (WACC)
+  const growthValues = [];
+  for (let g = 0; g <= 6; g += 0.5) growthValues.push(g);
+
+  const waccValues = [];
+  for (let w = 6; w <= 14; w += 0.5) waccValues.push(w);
+
+  const defaultWacc = getAssumptions().wacc;
+  const defaultTgr = getAssumptions().tgr;
+
+  // 取得基礎數據
+  const models = valuationData.models || [];
+  const isDDM = heatmapModel === 'ddm';
+  let baseValue = 0;
+
+  if (isDDM) {
+    // DDM: 基礎股息
+    const ddmModel = models.find(m => m.id === 'ddm');
+    const yld = valuationData.quote?.yield || valuationData.stock?.yield || valuationData.stock?.dividendYield || 0;
+    baseValue = ddmModel?.inputs?.['股息'] || ddmModel?.inputs?.D1 || (yld > 0 ? currentPrice * yld / 100 : 0);
+  } else {
+    // DCF: 基礎 FCF per share
+    const dcfModel = models.find(m => m.id === 'dcf');
+    baseValue = dcfModel?.inputs?.['FCF/股(估)'] || dcfModel?.inputs?.fcf0 || dcfModel?.inputs?.FCF || 0;
+    if (!baseValue && dcfModel?.inputs?.EPS) baseValue = dcfModel.inputs.EPS * 0.7;
+    // 若仍無資料，嘗試從 EPS 推算
+    if (!baseValue) {
+      const pe = valuationData.quote?.pe || valuationData.stock?.pe;
+      if (pe && pe > 0) baseValue = (currentPrice / pe) * 0.7;
+    }
+  }
+
+  // Build heatmap data: [x=growthIdx, y=waccIdx, targetPrice]
+  let heatData = [];
+  let minPrem = Infinity, maxPrem = -Infinity;
+
+  for (let gi = 0; gi < growthValues.length; gi++) {
+    for (let wi = 0; wi < waccValues.length; wi++) {
+      const g = growthValues[gi] / 100;
+      const wacc = waccValues[wi] / 100;
+      let target = 0;
+
+      if (isDDM) {
+        // DDM: D1 / (r - g), where r = wacc, g = growth
+        if (wacc > g + 0.005 && baseValue > 0) {
+          const D1 = baseValue * (1 + g);
+          target = D1 / (wacc - g);
+        }
+      } else {
+        // DCF: 5-year projection + terminal value
+        if (wacc > g + 0.005 && baseValue > 0) {
+          let pvFCF = 0, fcf = baseValue;
+          for (let y = 1; y <= 5; y++) {
+            fcf *= (1 + g);
+            pvFCF += fcf / Math.pow(1 + wacc, y);
+          }
+          // Terminal growth = g * 0.6 (長期成長率低於短期)，但不超過 wacc-1%
+          const tgr = Math.min(g * 0.6, wacc - 0.01);
+          const tv = fcf * (1 + tgr) / (wacc - tgr);
+          pvFCF += tv / Math.pow(1 + wacc, 5);
+          target = pvFCF;
+        }
+      }
+
+      target = Math.round(target);
+      heatData.push([gi, wi, target]);
+
+      if (target > 0 && currentPrice > 0) {
+        const prem = (target / currentPrice - 1) * 100;
+        minPrem = Math.min(minPrem, prem);
+        maxPrem = Math.max(maxPrem, prem);
+      }
+    }
+  }
+
+  if (minPrem === Infinity) { minPrem = -50; maxPrem = 50; }
+
+  // visualMap 以現價為中心：折溢價百分比
+  const absMax = Math.max(Math.abs(minPrem), Math.abs(maxPrem), 50);
+
+  // 找預設假設的格子
+  const defaultGi = growthValues.reduce((best, v, i) => Math.abs(v - defaultTgr) < Math.abs(growthValues[best] - defaultTgr) ? i : best, 0);
+  const defaultWi = waccValues.reduce((best, v, i) => Math.abs(v - defaultWacc) < Math.abs(waccValues[best] - defaultWacc) ? i : best, 0);
+
+  const opt = {
+    ...baseChartOpt(),
+    tooltip: {
+      position: 'top',
+      formatter: function(p) {
+        const target = p.data[2];
+        const prem = currentPrice > 0 ? ((target / currentPrice - 1) * 100).toFixed(1) : 0;
+        const premStr = prem >= 0 ? `+${prem}%` : `${prem}%`;
+        const premColor = prem >= 0 ? '#4caf50' : '#ef5350';
+        const label = prem >= 0 ? '低估' : '高估';
+        return `<b>${isDDM ? 'DDM' : 'DCF'} 敏感度</b><br>` +
+          `成長率: ${growthValues[p.data[0]]}%<br>` +
+          `WACC: ${waccValues[p.data[1]]}%<br>` +
+          `目標價: <b>${fmtPrice(target)}</b><br>` +
+          `現價: ${fmtPrice(currentPrice)}<br>` +
+          `<span style="color:${premColor}"><b>${premStr} ${label}</b></span>`;
+      }
+    },
+    grid: { left: 70, right: 30, top: 30, bottom: 80 },
+    xAxis: {
+      type: 'category',
+      data: growthValues.map(v => v + '%'),
+      name: '預期成長率 (g)',
+      nameLocation: 'center',
+      nameGap: 30,
+      nameTextStyle: { color: '#8899aa', fontSize: 12 },
+      axisLabel: { color: '#8899aa', fontSize: 10 },
+      splitArea: { show: true, areaStyle: { color: ['rgba(255,255,255,0.01)', 'rgba(255,255,255,0.02)'] } }
+    },
+    yAxis: {
+      type: 'category',
+      data: waccValues.map(v => v + '%'),
+      name: '折現率 (WACC)',
+      nameLocation: 'center',
+      nameGap: 50,
+      nameTextStyle: { color: '#8899aa', fontSize: 12 },
+      axisLabel: { color: '#8899aa', fontSize: 10 },
+      inverse: true, // WACC 高在上（高折現率 = 更保守）
+      splitArea: { show: true, areaStyle: { color: ['rgba(255,255,255,0.01)', 'rgba(255,255,255,0.02)'] } }
+    },
+    visualMap: {
+      min: -absMax,
+      max: absMax,
+      calculable: true,
+      orient: 'horizontal',
+      left: 'center',
+      bottom: 0,
+      itemWidth: 14,
+      itemHeight: 120,
+      inRange: {
+        color: ['#c62828', '#ef5350', '#ff9800', '#fdd835', '#e8e8e8', '#a5d6a7', '#66bb6a', '#2e7d32']
+      },
+      textStyle: { color: '#8899aa', fontSize: 10 },
+      formatter: v => (v >= 0 ? '+' : '') + Math.round(v) + '%'
+    },
+    series: [{
+      type: 'heatmap',
+      data: heatData.map(d => {
+        const prem = (currentPrice > 0 && d[2] > 0) ? +((d[2] / currentPrice - 1) * 100).toFixed(1) : 0;
+        return [d[0], d[1], d[2], prem]; // [gi, wi, target, premium]
+      }),
+      label: {
+        show: true,
+        formatter: function(p) {
+          return fmtPrice(p.data[2]);
+        },
+        color: '#e0e6ed',
+        fontSize: 9,
+        textShadowColor: 'rgba(0,0,0,0.6)',
+        textShadowBlur: 2
+      },
+      emphasis: {
+        itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0,0,0,0.5)' }
+      }
+    }]
+  };
+
+  // visualMap 需要以 premium 值來做色彩映射
+  // 將 data 的第4個值（premium）用於 visualMap
+  opt.series[0].data = heatData.map(d => {
+    const prem = (currentPrice > 0 && d[2] > 0) ? +((d[2] / currentPrice - 1) * 100).toFixed(1) : -absMax;
+    return { value: [d[0], d[1], prem], target: d[2] };
+  });
+  opt.series[0].label.formatter = function(p) { return fmtPrice(p.data.target); };
+  opt.tooltip.formatter = function(p) {
+    const target = p.data.target;
+    const prem = p.data.value[2];
+    const premStr = prem >= 0 ? `+${prem}%` : `${prem}%`;
+    const premColor = prem >= 0 ? '#4caf50' : '#ef5350';
+    const label = prem >= 0 ? '低估' : '高估';
+    return `<b>${isDDM ? 'DDM' : 'DCF'} 敏感度</b><br>` +
+      `成長率: ${growthValues[p.data.value[0]]}%<br>` +
+      `WACC: ${waccValues[p.data.value[1]]}%<br>` +
+      `目標價: <b>${fmtPrice(target)}</b><br>` +
+      `現價: ${fmtPrice(currentPrice)}<br>` +
+      `<span style="color:${premColor}"><b>${premStr} ${label}</b></span>`;
+  };
+
+  // 標記預設假設和現價格子
+  const defaultIdx = heatData.findIndex(d => d[0] === defaultGi && d[1] === defaultWi);
+
+  chart.setOption(opt);
+
+  // Highlight default assumption cell
+  if (defaultIdx >= 0) {
+    setTimeout(() => {
+      chart.dispatchAction({ type: 'highlight', seriesIndex: 0, dataIndex: defaultIdx });
+    }, 100);
+  }
+}
+
+/* ========================================================================
+   Search
+   ======================================================================== */
+function handleSearch(value) {
+  const dropdown = document.getElementById('searchDropdown');
+  if (!value || value.trim().length === 0) {
+    dropdown.classList.remove('show');
+    return;
+  }
+
+  const query = value.trim().toLowerCase();
+  const matches = stockList.filter(s => {
+    const sym = (s.symbol || s.code || '').toLowerCase();
+    const name = (s.name || '').toLowerCase();
+    return sym.includes(query) || name.includes(query);
+  }).slice(0, 12);
+
+  if (matches.length === 0) {
+    dropdown.classList.remove('show');
+    return;
+  }
+
+  dropdown.innerHTML = matches.map(s => {
+    const sym = s.symbol || s.code || '';
+    const name = s.name || '';
+    const ind = s.industry || '';
+    return `<div class="search-item" onclick="pickSearch('${sym}')">
+      <span><span class="si-sym">${sym}</span><span class="si-name">${name}</span></span>
+      <span class="si-ind">${ind}</span>
+    </div>`;
+  }).join('');
+  dropdown.classList.add('show');
+}
+
+function pickSearch(sym) {
+  document.getElementById('searchDropdown').classList.remove('show');
+  document.getElementById('searchInput').value = '';
+  currentView = 'stock';
+  loadValuation(sym);
+}
+
+function pickFirstMatch() {
+  const dropdown = document.getElementById('searchDropdown');
+  const first = dropdown.querySelector('.search-item');
+  if (first) first.click();
+}
+
+// Close dropdown on click outside
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.nav-search')) {
+    document.getElementById('searchDropdown').classList.remove('show');
+  }
+});
+
+/* ========================================================================
+   Formatting Helpers
+   ======================================================================== */
+function fmtPrice(val) {
+  if (val == null || val === '--') return '--';
+  const n = Number(val);
+  if (isNaN(n)) return '--';
+  return NUM_FMT.format(Math.round(n * 100) / 100);
+}
+
+function fmtNum(val) {
+  if (val == null || val === '--') return '--';
+  const n = Number(val);
+  if (isNaN(n)) return String(val);
+  return n % 1 === 0 ? NUM_FMT.format(n) : n.toFixed(2);
+}
+
+function fmtMarketCap(val) {
+  // API returns market cap in 億 (hundred millions)
+  if (val == null || val === '--') return '--';
+  const n = Number(val);
+  if (isNaN(n)) return String(val);
+  // n is already in 億
+  if (n >= 10000) return (n / 10000).toFixed(1) + ' 兆';
+  if (n >= 1) return n.toFixed(0) + ' 億';
+  return NUM_FMT.format(n);
+}
+
+/* ========================================================================
+   Window Resize
+   ======================================================================== */
+window.addEventListener('resize', () => {
+  Object.values(chartInstances).forEach(c => {
+    if (c && typeof c.resize === 'function') c.resize();
+  });
+});
+
+/* ========================================================================
+   Start
+   ======================================================================== */
+init();
+</script>
+</body>
+</html>
