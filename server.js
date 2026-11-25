@@ -21,7 +21,7 @@ const realData = require('./data/real-data');
 const { ALL_STOCKS, DIVIDEND_DATA, DEFAULT_PARAMS, INDUSTRY_MULTIPLES } = realData;
 
 // ── 設定 ──────────────────────────────────────────────────────
-const PORT       = parseInt(process.env.PORT, 10) || 3031;
+const PORT       = parseInt(process.env.PORT, 10) || 3032;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const CACHE_TTL  = 5 * 60 * 1000; // 快取存活時間：5 分鐘
 
